@@ -1,0 +1,43 @@
+import { Injectable, LoggerService } from '@nestjs/common';
+import pino from 'pino';
+
+const logger = pino({
+  redact: [
+    'password',
+    'token',
+    'authorization',
+    'cookie',
+    'apiKey',
+    'email',
+    'phone',
+    'req.headers.cookie',
+    'req.headers.authorization',
+  ],
+});
+
+@Injectable()
+export class PinoLogger implements LoggerService {
+  log(message: unknown, ...optionalParams: unknown[]): void {
+    logger.info({ context: optionalParams[0] }, String(message));
+  }
+
+  error(message: unknown, ...optionalParams: unknown[]): void {
+    logger.error({ context: optionalParams[0] }, String(message));
+  }
+
+  warn(message: unknown, ...optionalParams: unknown[]): void {
+    logger.warn({ context: optionalParams[0] }, String(message));
+  }
+
+  debug(message: unknown, ...optionalParams: unknown[]): void {
+    logger.debug({ context: optionalParams[0] }, String(message));
+  }
+
+  verbose(message: unknown, ...optionalParams: unknown[]): void {
+    logger.trace({ context: optionalParams[0] }, String(message));
+  }
+
+  fatal(message: unknown, ...optionalParams: unknown[]): void {
+    logger.fatal({ context: optionalParams[0] }, String(message));
+  }
+}

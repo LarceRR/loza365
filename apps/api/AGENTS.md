@@ -43,3 +43,10 @@ When a task depends on how the app behaves in production - an error users hit, a
 
 - The Observe MCP server answers those questions directly: errors with their traces and logs, slow operations, jobs, and what a release changed (`find_regressions`, `diff_release`). It is included on the Pro plan and above. In Claude Code: `claude mcp add observe --transport http https://observe-api.nestjs.com/mcp`, and the client opens a browser to approve. Other clients: https://www.observe.nestjs.com/documentation/mcp
 - Without it, the user can open the request or error in the Observe dashboard and click **Copy agent prompt**, which hands over that page's trace, stack and logs as text.
+
+## Database writes and queries
+
+- Every database write must have a clear business or test-fixture reason at its call site. Validate input and authorization before mutating; use a transaction when multiple writes must succeed or fail together.
+- Avoid row-by-row database loops and N+1 queries. Prefer set-based Prisma operations (`createMany`, `updateMany`, `deleteMany`, or one query using `in`) when they preserve the required behavior. Do not combine writes that have different authorization, failure, or audit semantics just to remove a loop.
+- Add indexes for real query patterns: filters, ordering, joins, and foreign-key lookups. Keep schema, migration, and verification checks aligned; avoid speculative indexes.
+- Tests and smoke scripts must clean up only the rows they created. Do not reset or truncate a database as part of a check unless the user explicitly requested it.

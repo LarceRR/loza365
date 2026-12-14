@@ -1,8 +1,16 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import { APP_ENV, AppEnvironment } from './config/env.js';
+import { PinoLogger } from './common/pino-logger.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  await app.listen(process.env.PORT ?? 3001);
+  const environment = app.get<AppEnvironment>(APP_ENV);
+  app.useLogger(app.get(PinoLogger));
+  app.enableCors({
+    origin: environment.WEB_ORIGIN,
+    credentials: true,
+  });
+  await app.listen(environment.PORT);
 }
 await bootstrap();

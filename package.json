@@ -12,6 +12,10 @@
     "build:web": "npm run build --workspace=@loza365/web",
     "lint:api": "npm run lint --workspace=@loza365/api",
     "lint:web": "npm run lint --workspace=@loza365/web",
-    "test:api": "npm run test --workspace=@loza365/api"
+    "test:api": "npm run test --workspace=@loza365/api",
+    "db:up": "docker compose up -d postgres",
+    "db:migrate": "npm run prisma:migrate --workspace=@loza365/api",
+    "db:seed": "npm run prisma:seed --workspace=@loza365/api",
+    "db:reset": "npm run prisma:reset --workspace=@loza365/api"
   }
 }

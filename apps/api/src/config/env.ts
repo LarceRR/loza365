@@ -1,0 +1,36 @@
+import dotenv from 'dotenv';
+import { resolve } from 'node:path';
+import { z } from 'zod';
+
+dotenv.config({ path: resolve(process.cwd(), '.env') });
+dotenv.config({ path: resolve(process.cwd(), '../../.env') });
+
+const developmentCookieSecret =
+  'loza365-development-cookie-secret-do-not-use-in-production';
+
+const environmentSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  DATABASE_URL: z
+    .string()
+    .url()
+    .default('postgresql://loza365:loza365@localhost:5433/loza365?schema=public'),
+  COOKIE_SECRET: z.string().min(32).optional(),
+  WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
+});
+
+export function validateEnvironment(environment: NodeJS.ProcessEnv = process.env) {
+  const parsed = environmentSchema.parse(environment);
+
+  if (parsed.NODE_ENV === 'production' && !parsed.COOKIE_SECRET) {
+    throw new Error('COOKIE_SECRET must be set in production');
+  }
+
+  return {
+    ...parsed,
+    COOKIE_SECRET: parsed.COOKIE_SECRET ?? developmentCookieSecret,
+  };
+}
+
+export type AppEnvironment = ReturnType<typeof validateEnvironment>;
+export const APP_ENV = Symbol('APP_ENV');
