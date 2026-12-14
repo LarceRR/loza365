@@ -24,6 +24,21 @@ export interface AssistantSource {
   title: string;
 }
 
+export interface AssistantConfirmationCard {
+  actionId: string;
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED' | 'FAILED';
+  label: string;
+  oldValue: string | null;
+  newValue: string;
+  pdfReissue: boolean;
+  expiresAt: string;
+  result?: {
+    changed: string[];
+    pending: string[];
+    jobId: string | null;
+  };
+}
+
 export interface ToolResult {
   data: unknown;
   sources?: AssistantSource[];

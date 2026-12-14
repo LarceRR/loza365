@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CertificatesModule } from '../certificates/certificates.module.js';
+import { ChangeRequestsModule } from '../change-requests/change-requests.module.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
 import { AssistantOrchestrator } from './assistant-orchestrator.js';
@@ -9,7 +10,12 @@ import { AssistantTools } from './tools/assistant-tools.js';
 import { ToolRegistry } from './tool-registry.js';
 
 @Module({
-  imports: [CertificatesModule, KnowledgeModule, OrdersModule],
+  imports: [
+    CertificatesModule,
+    ChangeRequestsModule,
+    KnowledgeModule,
+    OrdersModule,
+  ],
   providers: [
     AssistantOrchestrator,
     AssistantTools,

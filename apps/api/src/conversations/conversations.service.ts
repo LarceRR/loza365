@@ -85,7 +85,12 @@ export class ConversationsService {
       conversationId: conversation.id,
       role: 'ASSISTANT',
       text: response.text,
-      meta: { sources: response.sources },
+      meta: {
+        sources: response.sources,
+        ...(response.confirmationCard
+          ? { confirmationCard: response.confirmationCard }
+          : {}),
+      },
     });
     return { conversationId: conversation.id, messages: [userMessage, answer] };
   }
