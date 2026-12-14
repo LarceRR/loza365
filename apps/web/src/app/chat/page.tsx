@@ -94,21 +94,6 @@ function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]) {
   });
 }
 
-function taskLabel(task: AssistantTask) {
-  switch (task.status) {
-    case "QUEUED":
-      return "В очереди на ответ";
-    case "PROCESSING":
-      return "Помощник готовит ответ";
-    case "RETRYING":
-      return `Повторная попытка ${task.attempts} из ${task.maxAttempts}`;
-    case "COMPLETED":
-      return "Ответ подготовлен";
-    case "FAILED":
-      return "Не удалось получить ответ";
-  }
-}
-
 export default function ChatPage() {
   const router = useRouter();
   const [conversation, setConversation] = useState<Conversation | null>(null);
@@ -367,7 +352,7 @@ export default function ChatPage() {
         {conversation && (
           <div className={styles.conversationBar}>
             <span className={styles.statusDot} />
-            <span>{conversation.status === "AI_ACTIVE" ? "Виртуальный помощник" : "Поддержка менеджера"}</span>
+            <span>{conversation.status === "AI_ACTIVE" ? "Виртуальный ассистент" : "Поддержка менеджера"}</span>
             <span className={styles.conversationHint}>Обычно отвечаем быстро</span>
             <span className={styles.connectionState} data-connected={realtimeConnected}>{realtimeConnected ? "Онлайн" : "Подключение…"}</span>
           </div>
@@ -390,23 +375,13 @@ export default function ChatPage() {
               >
                 <div className={styles.messageMeta}>
                   <span className={styles.role}>
-                    {message.role === "USER" ? "Вы" : message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" ? "Система" : "Помощник"}
+                    {message.role === "USER" ? "Вы" : message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" ? "Система" : "Ассистент"}
                   </span>
                   <time dateTime={message.sentAt}>
                     {new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
                   </time>
                 </div>
                 <p className={styles.text}>{message.text}</p>
-
-                {message.assistantTask && (
-                  <div className={styles.taskStatus} data-state={message.assistantTask.status.toLowerCase()}>
-                    {activeTaskStatuses.has(message.assistantTask.status) && <span className={styles.spinner} />}
-                    {taskLabel(message.assistantTask)}
-                    {message.assistantTask.status === "RETRYING" && (
-                      <span className={styles.taskHint}>Не нужно отправлять сообщение повторно</span>
-                    )}
-                  </div>
-                )}
 
                 {message.meta?.sources && message.meta.sources.length > 0 && (
                   <div className={styles.sources}>
@@ -466,6 +441,23 @@ export default function ChatPage() {
               <strong>Чем можем помочь?</strong>
               <p>Напишите вопрос о заказе, сертификате или услуге.</p>
             </div>
+          )}
+          {conversation?.messages.some(
+            (message) =>
+              message.role === "USER" &&
+              message.assistantTask &&
+              activeTaskStatuses.has(message.assistantTask.status),
+          ) && (
+            <article className={`${styles.message} ${styles.assistantTyping}`} aria-label="Ассистент печатает">
+              <div className={styles.messageMeta}>
+                <span className={styles.role}>Ассистент</span>
+              </div>
+              <div className={styles.typingDots} role="status" aria-label="Ассистент печатает">
+                <span />
+                <span />
+                <span />
+              </div>
+            </article>
           )}
           <div ref={messagesEndRef} />
         </div>
