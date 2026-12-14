@@ -257,27 +257,31 @@ export default function ChatPage() {
 
       const status: ConfirmationCard["status"] =
         operation === "confirm" ? "CONFIRMED" : "CANCELLED";
-      const update = (messages: ChatMessage[]) => messages.map((message) => {
-        const card = message.meta?.confirmationCard;
-        if (!card || card.actionId !== actionId) return message;
-        return {
-          ...message,
-          meta: {
-            ...(message.meta ?? {}),
-            confirmationCard: {
-              ...card,
-              status,
-              ...(operation === "confirm" && result ? {
-                result: {
-                  changed: result.changed ?? [],
-                  pending: result.pending ?? [],
-                  jobId: result.jobId ?? null,
-                },
-              } : {}),
+      const update = (messages: ChatMessage[]): ChatMessage[] =>
+        messages.map((message): ChatMessage => {
+          const card = message.meta?.confirmationCard;
+          if (!card || card.actionId !== actionId) return message;
+
+          const confirmationCard: ConfirmationCard = {
+            ...card,
+            status,
+            ...(operation === "confirm" && result ? {
+              result: {
+                changed: result.changed ?? [],
+                pending: result.pending ?? [],
+                jobId: result.jobId ?? null,
+              },
+            } : {}),
+          };
+
+          return {
+            ...message,
+            meta: {
+              ...(message.meta ?? {}),
+              confirmationCard,
             },
-          },
-        };
-      });
+          };
+        });
       messagesRef.current = update(messagesRef.current);
       setConversation((current) => current ? { ...current, messages: update(current.messages) } : current);
     } catch (actionError) {
