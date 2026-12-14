@@ -125,8 +125,9 @@ describe('AssistantTaskProcessor', () => {
       exhaustedTask.conversationId,
       failedTask,
     );
+    expect(realtime.publishTask).toHaveBeenCalledTimes(2);
     expect(realtime.publishMessage.mock.invocationCallOrder[0]).toBeLessThan(
-      realtime.publishTask.mock.invocationCallOrder[0],
+      realtime.publishTask.mock.invocationCallOrder[1],
     );
   });
 });
