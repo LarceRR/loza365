@@ -49,8 +49,8 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
       if (task.attempts > task.maxAttempts) {
         const failed = await this.conversations.retryOrFailAssistantTask(task, 0);
         if (failed) {
-          this.realtime.publishTask(task.conversationId, failed.task);
           if (failed.message) this.realtime.publishMessage(task.conversationId, failed.message);
+          this.realtime.publishTask(task.conversationId, failed.task);
         }
         return;
       }
@@ -69,8 +69,9 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
       );
       const completed = await this.conversations.completeAssistantTask(task, reply);
       if (completed) {
-        this.realtime.publishTask(task.conversationId, completed.task);
+        // Keep the typing bubble visible until the assistant reply is delivered.
         this.realtime.publishMessage(task.conversationId, completed.message);
+        this.realtime.publishTask(task.conversationId, completed.task);
       }
     } catch (error) {
       if (!task) {
@@ -88,8 +89,9 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
         try {
           const failed = await this.conversations.retryOrFailAssistantTask(task, delay);
           if (failed) {
-            this.realtime.publishTask(task.conversationId, failed.task);
+            // Deliver the final assistant bubble before hiding the typing indicator.
             if (failed.message) this.realtime.publishMessage(task.conversationId, failed.message);
+            this.realtime.publishTask(task.conversationId, failed.task);
           }
         } catch {
           this.logger.error('Failed to update assistant task after provider error');
