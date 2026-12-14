@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 const certificateSelect = {
   id: true,
   code: true,
+  revision: true,
   recipientName: true,
   recipientNameMode: true,
   activatedAt: true,

@@ -98,6 +98,36 @@ enum TicketStatus {
   RESOLVED
 }
 
+enum PendingActionEntity {
+  PROFILE
+  CERTIFICATE
+}
+
+enum PendingActionField {
+  PROFILE_FULL_NAME
+  CERTIFICATE_RECIPIENT_NAME
+  GIFT_RECIPIENT_NAME
+}
+
+enum PendingActionStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+  FAILED
+}
+
+enum JobType {
+  REGENERATE_CERTIFICATE_PDF
+}
+
+enum JobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
 model Profile {
   id                    String               @id @db.VarChar(40)
   role                  ProfileRole
@@ -114,6 +144,7 @@ model Profile {
   assignedConversations Conversation[]       @relation("ConversationManager")
   messages              Message[]            @relation("MessageSender")
   assignedTickets       Ticket[]             @relation("TicketAssignee")
+  pendingActions        PendingAction[]
 
   @@map("profiles")
 }
@@ -299,6 +330,7 @@ model Conversation {
   assignedManager   Profile?           @relation("ConversationManager", fields: [assignedManagerId], references: [id], onDelete: SetNull)
   messages          Message[]
   tickets           Ticket[]
+  pendingActions     PendingAction[]
 
   @@index([profileId])
   @@index([assignedManagerId])
@@ -339,4 +371,59 @@ model Ticket {
   @@index([assignedTo])
   @@index([dedupKey])
   @@map("tickets")
+}
+
+
+model PendingAction {
+  id              String              @id @default(uuid()) @db.Uuid
+  profileId       String              @map("profile_id") @db.VarChar(40)
+  conversationId  String              @map("conversation_id") @db.VarChar(40)
+  entity          PendingActionEntity
+  entityId        String              @map("entity_id") @db.VarChar(40)
+  field           PendingActionField
+  oldValue        String?             @map("old_value")
+  newValue        String              @map("new_value")
+  expectedVersion Int                 @map("expected_version")
+  status          PendingActionStatus @default(PENDING)
+  expiresAt       DateTime            @map("expires_at") @db.Timestamptz(3)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  confirmedAt     DateTime?           @map("confirmed_at") @db.Timestamptz(3)
+  result          Json?
+  profile         Profile             @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  conversation    Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  job             Job?
+
+  @@index([profileId, conversationId])
+  @@index([expiresAt])
+  @@map("pending_actions")
+}
+
+model Job {
+  id              String        @id @default(uuid()) @db.Uuid
+  pendingActionId String        @unique @map("pending_action_id") @db.Uuid
+  type            JobType
+  status          JobStatus     @default(QUEUED)
+  payload         Json
+  errorCode       String?       @map("error_code") @db.VarChar(100)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  pendingAction   PendingAction @relation(fields: [pendingActionId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@map("jobs")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String   @map("actor_id") @db.VarChar(40)
+  action    String   @db.VarChar(80)
+  entity    String   @db.VarChar(40)
+  entityId  String   @map("entity_id") @db.VarChar(80)
+  outcome   String   @db.VarChar(20)
+  details   Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([actorId, createdAt])
+  @@index([entity, entityId])
+  @@map("audit_log")
 }

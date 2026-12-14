@@ -61,6 +61,20 @@ export class CertificatesService {
     });
   }
 
+  async findForNameChange(
+    profile: Pick<AuthenticatedUser, 'profileId' | 'role'>,
+    code: string,
+  ) {
+    const certificate = await this.certificates.findByCode(code);
+    if (!certificate) return null;
+    const access = this.policy.canViewCertificate(
+      profile,
+      certificate,
+      new Date(this.environment.FIXED_NOW),
+    );
+    return access.allowed ? certificate : null;
+  }
+
   async getByCode(
     profile: Pick<AuthenticatedUser, 'profileId' | 'role'>,
     code: string,

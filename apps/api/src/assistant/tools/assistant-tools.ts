@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { CertificatesService } from '../../certificates/certificates.service.js';
+import { ChangeRequestsService } from '../../change-requests/change-requests.service.js';
 import { KnowledgeService } from '../../knowledge/knowledge.service.js';
 import { OrdersService } from '../../orders/orders.service.js';
 import { defineAssistantTool } from '../assistant.types.js';
@@ -29,6 +30,15 @@ const orderStatusSchema = z
 const certificateSchema = z
   .object({ certificateNumber: z.string().min(1).max(50) })
   .strict();
+const profileNameChangeSchema = z
+  .object({ newFullName: z.string().min(2).max(100) })
+  .strict();
+const certificateNameChangeSchema = z
+  .object({
+    certificateNumber: z.string().trim().min(1).max(50),
+    newName: z.string().min(2).max(100),
+  })
+  .strict();
 
 @Injectable()
 export class AssistantTools {
@@ -36,6 +46,7 @@ export class AssistantTools {
     private readonly knowledge: KnowledgeService,
     private readonly certificates: CertificatesService,
     private readonly orders: OrdersService,
+    private readonly changes: ChangeRequestsService,
   ) {}
 
   all(): AssistantTool[] {
@@ -139,6 +150,38 @@ export class AssistantTools {
                 : [],
           };
         },
+      }),
+      defineAssistantTool({
+        name: 'propose_profile_name_change',
+        description: 'Propose changing the signed-in customer profile full name. This never changes data until the customer confirms the displayed card.',
+        schema: profileNameChangeSchema,
+        execute: async (context, { newFullName }) => ({
+          data: await this.changes.proposeProfileNameChange(context, newFullName),
+        }),
+      }),
+      defineAssistantTool({
+        name: 'propose_certificate_name_change',
+        description: 'Propose changing the name on a certificate owned by the signed-in customer. The customer must confirm the displayed card.',
+        schema: certificateNameChangeSchema,
+        execute: async (context, { certificateNumber, newName }) => ({
+          data: await this.changes.proposeCertificateNameChange(
+            context,
+            certificateNumber,
+            newName,
+          ),
+        }),
+      }),
+      defineAssistantTool({
+        name: 'propose_gift_recipient_name_change',
+        description: 'Propose changing the named recipient of a gift certificate purchased by the signed-in customer, only before activation. The customer must confirm the displayed card.',
+        schema: certificateNameChangeSchema,
+        execute: async (context, { certificateNumber, newName }) => ({
+          data: await this.changes.proposeGiftRecipientNameChange(
+            context,
+            certificateNumber,
+            newName,
+          ),
+        }),
       }),
     ];
   }

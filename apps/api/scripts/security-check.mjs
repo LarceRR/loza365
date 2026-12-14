@@ -184,6 +184,34 @@ try {
     'Manager accounts cannot access the customer chat endpoint',
   );
 
+  const unknownActionId = '00000000-0000-4000-8000-000000000001';
+  for (const operation of ['confirm', 'cancel']) {
+    const actionPath = '/actions/' + unknownActionId + '/' + operation;
+    expectStatus(
+      await request(actionPath, { method: 'POST' }),
+      401,
+      'Change ' + operation + ' requires authentication',
+    );
+    expectStatus(
+      await request(actionPath, { method: 'POST', cookie: clientCookie }),
+      404,
+      'Unknown change action is not disclosed to a signed-in client (' + operation + ')',
+    );
+    expectStatus(
+      await request(actionPath, { method: 'POST', cookie: managerCookie }),
+      403,
+      'Manager role cannot ' + operation + ' customer change actions',
+    );
+  }
+  expectStatus(
+    await request('/actions/not-a-uuid/confirm', {
+      method: 'POST',
+      cookie: clientCookie,
+    }),
+    400,
+    'Change action IDs must be UUIDs',
+  );
+
   console.log(`Security checks passed: ${passed.length}`);
   for (const check of passed) console.log(`PASS ${check}`);
 } catch (error) {
