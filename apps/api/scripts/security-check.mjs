@@ -151,7 +151,7 @@ try {
   const spoofedIdentity = await request('/chat/messages', {
     method: 'POST',
     cookie: clientCookie,
-    body: { text: 'проверка', profileId: manager.id },
+    body: { text: 'проверка', clientMessageId: '00000000-0000-4000-8000-000000000011', profileId: manager.id },
   });
   expectStatus(
     spoofedIdentity,
@@ -166,7 +166,17 @@ try {
     await request('/chat/messages', {
       method: 'POST',
       cookie: clientCookie,
-      body: { text: 'x'.repeat(2_001) },
+      body: { text: 'missing idempotency key' },
+    }),
+    400,
+    'Chat requires a UUID idempotency key for each message',
+  );
+
+  expectStatus(
+    await request('/chat/messages', {
+      method: 'POST',
+      cookie: clientCookie,
+      body: { text: 'x'.repeat(2_001), clientMessageId: '00000000-0000-4000-8000-000000000012' },
     }),
     400,
     'Chat rejects oversized messages before invoking the model',
