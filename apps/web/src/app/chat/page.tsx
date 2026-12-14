@@ -32,7 +32,11 @@ type ChatMessage = {
   role: "USER" | "ASSISTANT" | "MANAGER" | "SYSTEM";
   text: string;
   sentAt: string;
-  meta: { sources?: Source[]; confirmationCard?: ConfirmationCard } | null;
+  meta: {
+    sources?: Source[];
+    confirmationCard?: ConfirmationCard;
+    deliveryStatus?: "FAILED";
+  } | null;
   assistantTask?: AssistantTask | null;
 };
 type Conversation = {
@@ -369,13 +373,15 @@ export default function ChatPage() {
                 className={[
                   styles.message,
                   message.role === "USER" ? styles.userMessage : "",
-                  message.role === "SYSTEM" ? styles.systemMessage : "",
+                  message.role === "SYSTEM" && message.meta?.deliveryStatus !== "FAILED"
+                    ? styles.systemMessage
+                    : "",
                 ].filter(Boolean).join(" ")}
                 key={message.id}
               >
                 <div className={styles.messageMeta}>
                   <span className={styles.role}>
-                    {message.role === "USER" ? "Вы" : message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" ? "Система" : "Ассистент"}
+                    {message.role === "USER" ? "Вы" : message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" && message.meta?.deliveryStatus !== "FAILED" ? "Система" : "Ассистент"}
                   </span>
                   <time dateTime={message.sentAt}>
                     {new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
