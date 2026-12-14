@@ -21,12 +21,13 @@ if (
 const passed = [];
 const cookies = [];
 
-async function request(path, { method = 'GET', cookie, body } = {}) {
+async function request(path, { method = 'GET', cookie, body, headers = {} } = {}) {
   const response = await fetch(new URL(path, baseUrl), {
     method,
     headers: {
       ...(cookie ? { Cookie: cookie } : {}),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(5_000),
@@ -212,6 +213,25 @@ try {
     'Change action IDs must be UUIDs',
   );
 
+  expectStatus(
+    await request('/actions/' + unknownActionId + '/confirm', {
+      method: 'POST',
+      cookie: clientCookie,
+      headers: { Origin: 'https://attacker.example' },
+    }),
+    403,
+    'Cookie-authenticated state changes reject a foreign Origin',
+  );
+  expectStatus(
+    await request('/chat/messages', {
+      method: 'POST',
+      cookie: clientCookie,
+      body: { text: 'csrf-check' },
+      headers: { Origin: 'https://attacker.example' },
+    }),
+    403,
+    'Chat mutations reject cross-origin requests before processing content',
+  );
   console.log(`Security checks passed: ${passed.length}`);
   for (const check of passed) console.log(`PASS ${check}`);
 } catch (error) {

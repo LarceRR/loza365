@@ -37,7 +37,7 @@ CREATE INDEX "pending_actions_profile_id_conversation_id_idx"
     ON "pending_actions"("profile_id", "conversation_id");
 CREATE INDEX "pending_actions_expires_at_idx" ON "pending_actions"("expires_at");
 CREATE UNIQUE INDEX "pending_actions_one_pending_per_target"
-    ON "pending_actions"("conversation_id", "entity", "entity_id", "field")
+    ON "pending_actions"("profile_id", "entity", "entity_id", "field")
     WHERE "status" = 'PENDING';
 
 CREATE TABLE "jobs" (

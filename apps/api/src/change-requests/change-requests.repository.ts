@@ -46,7 +46,7 @@ export class ChangeRequestsRepository {
   async cancelPending(
     tx: Prisma.TransactionClient,
     input: {
-      conversationId: string;
+      profileId: string;
       entity: PendingActionEntity;
       entityId: string;
       field: PendingActionField;
@@ -55,7 +55,7 @@ export class ChangeRequestsRepository {
     const where = { ...input, status: 'PENDING' as const };
     const previous = await tx.pendingAction.findMany({
       where,
-      select: { id: true },
+      select: { id: true, conversationId: true },
     });
     if (previous.length > 0) {
       await tx.pendingAction.updateMany({
@@ -63,7 +63,7 @@ export class ChangeRequestsRepository {
         data: { status: 'CANCELLED' },
       });
     }
-    return previous.map(({ id }) => id);
+    return previous;
   }
 
   createPending(

@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -42,6 +43,18 @@ export class SessionGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const unsafeMethod = !['GET', 'HEAD', 'OPTIONS'].includes(
+      request.method.toUpperCase(),
+    );
+    const origin = request.headers.origin;
+    if (
+      unsafeMethod &&
+      origin !== undefined &&
+      origin !== new URL(this.environment.WEB_ORIGIN).origin
+    ) {
+      throw new ForbiddenException('Invalid request origin');
+    }
+
     const value = readSessionCookie(request);
     if (!value) throw new UnauthorizedException();
 

@@ -436,19 +436,27 @@ export class ChangeRequestsService {
 
     const expiresAt = new Date(Date.now() + ACTION_TTL_MS);
     const action = await this.repository.transaction(async (tx) => {
-      const previousIds = await this.repository.cancelPending(tx, {
-        conversationId: context.conversationId,
+      const previousActions = await this.repository.cancelPending(tx, {
+        profileId: context.profileId,
         entity: input.entity,
         entityId: input.entityId,
         field: input.field,
       });
-      for (const previousId of previousIds) {
+      for (const previousAction of previousActions) {
         await this.repository.updateConfirmationCard(
           tx,
-          context.conversationId,
-          previousId,
+          previousAction.conversationId,
+          previousAction.id,
           'CANCELLED',
         );
+        await this.audit.record(tx, {
+          actorId: context.profileId,
+          action: 'CHANGE_SUPERSEDED',
+          entity: input.entity,
+          entityId: input.entityId,
+          outcome: 'SUCCESS',
+          details: { actionId: previousAction.id, field: input.field },
+        });
       }
 
       const created = await this.repository.createPending(tx, {

@@ -107,6 +107,31 @@ describe('ChangeRequestsService', () => {
     expect(profiles.findById).toHaveBeenCalledWith('U1');
   });
 
+  it('supersedes a previous pending change even when it belongs to an older conversation', async () => {
+    const previousActionId = '00000000-0000-4000-8000-000000000009';
+    const { service, repository, audit } = createService({
+      cancelPending: vi.fn().mockResolvedValue([
+        { id: previousActionId, conversationId: 'CHAT-OLD' },
+      ]),
+    });
+
+    await service.proposeProfileNameChange(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      'Пётр Петров',
+    );
+
+    expect(repository.updateConfirmationCard).toHaveBeenCalledWith(
+      tx,
+      'CHAT-OLD',
+      previousActionId,
+      'CANCELLED',
+    );
+    expect(audit.record).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ action: 'CHANGE_SUPERSEDED' }),
+    );
+  });
+
   it('does not persist an invalid name proposal', async () => {
     const { service, repository } = createService();
     const result = await service.proposeProfileNameChange(
