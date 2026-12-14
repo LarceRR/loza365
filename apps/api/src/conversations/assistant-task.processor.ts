@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { AssistantOrchestrator } from '../assistant/assistant-orchestrator.js';
 import { ConversationsRepository } from './conversations.repository.js';
+import { ConversationsGateway } from './conversations.gateway.js';
 
 const POLL_INTERVAL_MS = 750;
 const BASE_RETRY_DELAY_MS = 2_000;
@@ -21,6 +22,7 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly conversations: ConversationsRepository,
     private readonly assistant: AssistantOrchestrator,
+    private readonly realtime: ConversationsGateway,
   ) {}
 
   onModuleInit() {
@@ -41,8 +43,15 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
       task = await this.conversations.claimNextAssistantTask();
       if (!task) return;
 
+      const processingStatus = await this.conversations.getAssistantTask(task.profileId, task.id);
+      if (processingStatus) this.realtime.publishTask(task.conversationId, processingStatus);
+
       if (task.attempts > task.maxAttempts) {
-        await this.conversations.retryOrFailAssistantTask(task, 0);
+        const failed = await this.conversations.retryOrFailAssistantTask(task, 0);
+        if (failed) {
+          this.realtime.publishTask(task.conversationId, failed.task);
+          if (failed.message) this.realtime.publishMessage(task.conversationId, failed.message);
+        }
         return;
       }
 
@@ -58,8 +67,11 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
         },
         history,
       );
-      await this.conversations.completeAssistantTask(task, reply);
-    } catch {
+      const assistantMessage = await this.conversations.completeAssistantTask(task, reply);
+      const completedStatus = await this.conversations.getAssistantTask(task.profileId, task.id);
+      if (completedStatus) this.realtime.publishTask(task.conversationId, completedStatus);
+      if (assistantMessage) this.realtime.publishMessage(task.conversationId, assistantMessage);
+    } catch (error) {
       if (!task) {
         const now = Date.now();
         if (now - this.lastQueuePollErrorAt >= 30_000) {
@@ -73,12 +85,20 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
           BASE_RETRY_DELAY_MS * 2 ** Math.max(0, task.attempts - 1),
         );
         try {
-          await this.conversations.retryOrFailAssistantTask(task, delay);
+          const failed = await this.conversations.retryOrFailAssistantTask(task, delay);
+          if (failed) {
+            this.realtime.publishTask(task.conversationId, failed.task);
+            if (failed.message) this.realtime.publishMessage(task.conversationId, failed.message);
+          }
         } catch {
           this.logger.error('Failed to update assistant task after provider error');
         }
+        const errorType =
+          error instanceof Error && /^[A-Za-z][A-Za-z0-9]{0,60}$/.test(error.name)
+            ? error.name
+            : 'UnknownError';
         this.logger.warn(
-          `Assistant task ${task.id} failed on attempt ${task.attempts}`,
+          `Assistant task ${task.id} failed on attempt ${task.attempts} (${errorType})`,
         );
       }
     } finally {
