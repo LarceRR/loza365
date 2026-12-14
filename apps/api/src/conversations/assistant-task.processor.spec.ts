@@ -26,7 +26,7 @@ describe('AssistantTaskProcessor', () => {
       getAssistantHistory: vi.fn().mockResolvedValue([
         { role: 'USER', text: 'Здравствуйте' },
       ]),
-      completeAssistantTask: vi.fn().mockResolvedValue({ id: 'ASSISTANT-MESSAGE', role: 'ASSISTANT' }),
+      completeAssistantTask: vi.fn().mockResolvedValue({ task: { id: claimedTask.id, status: 'COMPLETED', attempts: 1, maxAttempts: 3, availableAt: new Date().toISOString(), lastErrorCode: null }, message: { id: 'ASSISTANT-MESSAGE', role: 'ASSISTANT' } }),
       retryOrFailAssistantTask: vi.fn(),
     };
     const assistant = { respond: vi.fn().mockResolvedValue(reply) };
