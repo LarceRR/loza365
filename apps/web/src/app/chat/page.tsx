@@ -255,7 +255,8 @@ export default function ChatPage() {
           : "Не удалось выполнить действие. Попробуйте ещё раз.");
       }
 
-      const status = operation === "confirm" ? "CONFIRMED" : "CANCELLED";
+      const status: ConfirmationCard["status"] =
+        operation === "confirm" ? "CONFIRMED" : "CANCELLED";
       const update = (messages: ChatMessage[]) => messages.map((message) => {
         const card = message.meta?.confirmationCard;
         if (!card || card.actionId !== actionId) return message;
