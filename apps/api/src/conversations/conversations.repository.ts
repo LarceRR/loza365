@@ -302,7 +302,7 @@ export class ConversationsRepository {
       });
       if (updated.count !== 1) return false;
 
-      await tx.message.create({
+      const message = await tx.message.create({
         data: {
           id: randomUUID(),
           conversationId: task.conversationId,
@@ -316,8 +316,9 @@ export class ConversationsRepository {
               : {}),
           } as Prisma.InputJsonValue,
         },
+        select: messageSelect,
       });
-      return true;
+      return serializeMessage(message);
     });
   }
 
@@ -338,8 +339,15 @@ export class ConversationsRepository {
           lastErrorCode: 'ASSISTANT_UNAVAILABLE',
         },
       });
-      if (updated.count !== 1) return false;
+      if (updated.count !== 1) return null;
 
+      const updatedTask = await tx.assistantTask.findUnique({
+        where: { id: task.id },
+        select: taskStatusSelect,
+      });
+      if (!updatedTask) return null;
+
+      let systemMessage: unknown = null;
       if (!retry) {
         await tx.pendingAction.updateMany({
           where: {
@@ -349,7 +357,7 @@ export class ConversationsRepository {
           data: { status: 'FAILED' },
         });
 
-        await tx.message.create({
+        const failedMessage = await tx.message.create({
           data: {
             id: randomUUID(),
             conversationId: task.conversationId,
@@ -358,9 +366,11 @@ export class ConversationsRepository {
             sentAt: new Date(),
             meta: { taskId: task.id, deliveryStatus: 'FAILED' },
           },
+          select: messageSelect,
         });
+        systemMessage = serializeMessage(failedMessage);
       }
-      return true;
+      return { task: updatedTask, message: systemMessage };
     });
   }
 }
