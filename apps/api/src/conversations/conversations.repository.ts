@@ -42,6 +42,14 @@ const messageSelect = {
 export class ConversationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  findActiveConversationIdForProfile(profileId: string) {
+    return this.prisma.conversation.findFirst({
+      where: { profileId, status: { not: 'CLOSED' } },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+  }
+
   async findActiveForProfile(profileId: string) {
     const conversation = await this.prisma.conversation.findFirst({
       where: { profileId, status: { not: 'CLOSED' } },
