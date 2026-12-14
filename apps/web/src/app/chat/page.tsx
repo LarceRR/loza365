@@ -156,6 +156,8 @@ export default function ChatPage() {
     if (!conversation?.id) return;
     const socket = io(`${apiUrl}/chat`, {
       withCredentials: true,
+      transports: ["websocket", "polling"],
+      tryAllTransports: true,
       reconnection: true,
       reconnectionDelay: 1_000,
       reconnectionDelayMax: 5_000,
