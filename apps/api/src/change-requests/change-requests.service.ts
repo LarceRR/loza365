@@ -309,7 +309,11 @@ export class ChangeRequestsService {
         tx,
         action.conversationId,
         result.changed.join(' ') + (result.pending.length ? ' ' + result.pending.join(' ') : ''),
-        { changeResult: result },
+        { changeResult: {
+          changed: [...result.changed],
+          pending: [...result.pending],
+          jobId: result.jobId,
+        } },
       );
       await this.repository.updateConfirmationCard(
         tx,
