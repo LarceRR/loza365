@@ -1,10 +1,5 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
-import { AssistantOrchestrator } from '../assistant/assistant-orchestrator.js';
 import { ConversationsRepository } from './conversations.repository.js';
 
 type ActiveConversation = NonNullable<
@@ -13,10 +8,7 @@ type ActiveConversation = NonNullable<
 
 @Injectable()
 export class ConversationsService {
-  constructor(
-    private readonly conversations: ConversationsRepository,
-    private readonly assistant: AssistantOrchestrator,
-  ) {}
+  constructor(private readonly conversations: ConversationsRepository) {}
 
   async getCurrent(profile: AuthenticatedUser) {
     let conversation = await this.conversations.findActiveForProfile(
@@ -43,55 +35,43 @@ export class ConversationsService {
     );
   }
 
-  async send(profile: AuthenticatedUser, text: string) {
+  async taskStatus(profile: AuthenticatedUser, taskId: string) {
+    const task = await this.conversations.getAssistantTask(profile.profileId, taskId);
+    if (!task) throw new NotFoundException();
+    return task;
+  }
+
+  async send(
+    profile: AuthenticatedUser,
+    text: string,
+    clientMessageId: string,
+  ) {
     const conversation = await this.conversations.findActiveForProfile(
       profile.profileId,
     );
+    let activeConversation: ActiveConversation;
     if (!conversation) {
-      const created = await this.conversations.create(profile.profileId);
-      return this.sendToConversation(profile, text, created);
+      activeConversation = await this.conversations.create(profile.profileId);
+    } else {
+      activeConversation = conversation;
     }
-    return this.sendToConversation(profile, text, conversation);
-  }
 
-  private async sendToConversation(
-    profile: AuthenticatedUser,
-    text: string,
-    conversation: ActiveConversation,
-  ) {
-    if (conversation.status === 'CLOSED') throw new ConflictException();
+    if (activeConversation.status === 'CLOSED') throw new ConflictException();
 
-    const userMessage = await this.conversations.createMessage({
-      conversationId: conversation.id,
+    const accepted = await this.conversations.enqueueUserMessage({
+      conversationId: activeConversation.id,
       senderId: profile.profileId,
-      role: 'USER',
       text,
+      clientMessageId,
+      enqueueAssistant: activeConversation.status === 'AI_ACTIVE',
     });
 
-    if (conversation.status !== 'AI_ACTIVE') {
-      return { conversationId: conversation.id, messages: [userMessage] };
-    }
-
-    const response = await this.assistant.respond(
-      { profileId: profile.profileId, conversationId: conversation.id },
-      [...conversation.messages, userMessage]
-        .filter((message) => message.role !== 'SYSTEM')
-        .map((message) => ({
-          role: message.role as 'USER' | 'ASSISTANT' | 'MANAGER',
-          text: message.text,
-        })),
-    );
-    const answer = await this.conversations.createMessage({
-      conversationId: conversation.id,
-      role: 'ASSISTANT',
-      text: response.text,
-      meta: {
-        sources: response.sources,
-        ...(response.confirmationCard
-          ? { confirmationCard: response.confirmationCard }
-          : {}),
-      },
-    });
-    return { conversationId: conversation.id, messages: [userMessage, answer] };
+    return {
+      conversationId: activeConversation.id,
+      messages: [accepted.message],
+      task: accepted.task,
+      duplicate: accepted.duplicate,
+      accepted: true,
+    };
   }
 }

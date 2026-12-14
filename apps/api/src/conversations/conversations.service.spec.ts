@@ -1,51 +1,81 @@
 import { Test } from '@nestjs/testing';
 import { ConversationsRepository } from './conversations.repository.js';
 import { ConversationsService } from './conversations.service.js';
-import { AssistantOrchestrator } from '../assistant/assistant-orchestrator.js';
 
 describe('ConversationsService', () => {
-  it('stores customer messages without invoking the assistant in manager mode', async () => {
-    const conversation = {
-      id: 'CHAT-51',
-      status: 'MANAGER_ACTIVE',
-      messages: [],
-    };
+  const profile = {
+    profileId: 'U6',
+    fullName: 'Клиент',
+    role: 'CLIENT' as const,
+  };
+
+  it('accepts a user message and queues AI work without waiting for the model', async () => {
     const repository = {
-      findActiveForProfile: vi.fn().mockResolvedValue(conversation),
-      createMessage: vi.fn().mockResolvedValue({
-        id: 'message-1',
-        role: 'USER',
-        text: 'Нужна помощь',
+      findActiveForProfile: vi.fn().mockResolvedValue({
+        id: 'CHAT-51',
+        status: 'AI_ACTIVE',
+        messages: [],
+      }),
+      enqueueUserMessage: vi.fn().mockResolvedValue({
+        message: { id: 'message-1', role: 'USER', text: 'Нужна помощь' },
+        task: { id: 'task-1', status: 'QUEUED' },
+        duplicate: false,
       }),
     };
-    const assistant = { respond: vi.fn() };
     const module = await Test.createTestingModule({
       providers: [
         ConversationsService,
         { provide: ConversationsRepository, useValue: repository },
-        { provide: AssistantOrchestrator, useValue: assistant },
       ],
     }).compile();
 
     const result = await module
       .get(ConversationsService)
-      .send(
-        { profileId: 'U6', fullName: 'Клиент', role: 'CLIENT' },
-        'Нужна помощь',
-      );
+      .send(profile, 'Нужна помощь', '00000000-0000-4000-8000-000000000001');
 
-    expect(repository.findActiveForProfile).toHaveBeenCalledWith('U6');
-    expect(repository.createMessage).toHaveBeenCalledWith({
+    expect(repository.enqueueUserMessage).toHaveBeenCalledWith({
       conversationId: 'CHAT-51',
       senderId: 'U6',
-      role: 'USER',
       text: 'Нужна помощь',
+      clientMessageId: '00000000-0000-4000-8000-000000000001',
+      enqueueAssistant: true,
     });
-    expect(assistant.respond).not.toHaveBeenCalled();
-    expect(result).toEqual({
-      conversationId: 'CHAT-51',
-      messages: [{ id: 'message-1', role: 'USER', text: 'Нужна помощь' }],
+    expect(result).toMatchObject({
+      accepted: true,
+      task: { id: 'task-1', status: 'QUEUED' },
+      messages: [{ id: 'message-1' }],
     });
+    await module.close();
+  });
+
+  it('stores the message without queueing the assistant in manager mode', async () => {
+    const repository = {
+      findActiveForProfile: vi.fn().mockResolvedValue({
+        id: 'CHAT-52',
+        status: 'MANAGER_ACTIVE',
+        messages: [],
+      }),
+      enqueueUserMessage: vi.fn().mockResolvedValue({
+        message: { id: 'message-2', role: 'USER', text: 'Менеджер, помогите' },
+        task: null,
+        duplicate: false,
+      }),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        ConversationsService,
+        { provide: ConversationsRepository, useValue: repository },
+      ],
+    }).compile();
+
+    const result = await module
+      .get(ConversationsService)
+      .send(profile, 'Менеджер, помогите', '00000000-0000-4000-8000-000000000002');
+
+    expect(repository.enqueueUserMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ enqueueAssistant: false }),
+    );
+    expect(result.task).toBeNull();
     await module.close();
   });
 });

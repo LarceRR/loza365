@@ -1,6 +1,32 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
+
+type ClaimedAssistantTask = {
+  id: string;
+  conversationId: string;
+  messageId: string;
+  profileId: string;
+  attempts: number;
+  maxAttempts: number;
+  lockToken: string;
+};
+
+type AssistantReply = {
+  text: string;
+  sources: unknown[];
+  confirmationCard?: unknown;
+};
+
+const taskStatusSelect = {
+  id: true,
+  status: true,
+  attempts: true,
+  maxAttempts: true,
+  availableAt: true,
+  lastErrorCode: true,
+} as const;
 
 @Injectable()
 export class ConversationsRepository {
@@ -20,6 +46,7 @@ export class ConversationsRepository {
             text: true,
             sentAt: true,
             meta: true,
+            assistantTask: { select: taskStatusSelect },
           },
         },
       },
@@ -39,10 +66,95 @@ export class ConversationsRepository {
             text: true,
             sentAt: true,
             meta: true,
+            assistantTask: { select: taskStatusSelect },
           },
         },
       },
     });
+  }
+
+  async enqueueUserMessage(input: {
+    conversationId: string;
+    senderId: string;
+    text: string;
+    clientMessageId: string;
+    enqueueAssistant: boolean;
+  }) {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const message = await tx.message.create({
+          data: {
+            id: randomUUID(),
+            conversationId: input.conversationId,
+            senderId: input.senderId,
+            role: 'USER',
+            text: input.text,
+            clientMessageId: input.clientMessageId,
+            sentAt: new Date(),
+          },
+          select: {
+            id: true,
+            role: true,
+            text: true,
+            sentAt: true,
+            meta: true,
+          },
+        });
+
+        const task = input.enqueueAssistant
+          ? await tx.assistantTask.create({
+              data: {
+                conversationId: input.conversationId,
+                messageId: message.id,
+              },
+              select: taskStatusSelect,
+            })
+          : null;
+
+        return {
+          message: { ...message, assistantTask: task },
+          task,
+          duplicate: false,
+        };
+      });
+    } catch (error) {
+      if (!isUniqueConstraintError(error)) throw error;
+
+      const existing = await this.prisma.message.findUnique({
+        where: { clientMessageId: input.clientMessageId },
+        select: {
+          id: true,
+          conversationId: true,
+          senderId: true,
+          role: true,
+          text: true,
+          sentAt: true,
+          meta: true,
+          assistantTask: { select: taskStatusSelect },
+        },
+      });
+
+      if (
+        !existing ||
+        existing.conversationId !== input.conversationId ||
+        existing.senderId !== input.senderId
+      ) {
+        throw new ConflictException('Idempotency key already belongs to another message');
+      }
+
+      return {
+        message: {
+          id: existing.id,
+          role: existing.role,
+          text: existing.text,
+          sentAt: existing.sentAt,
+          meta: existing.meta,
+          assistantTask: existing.assistantTask,
+        },
+        task: existing.assistantTask,
+        duplicate: true,
+      };
+    }
   }
 
   findMessagesAfter(
@@ -63,7 +175,14 @@ export class ConversationsRepository {
       },
       orderBy: [{ sentAt: 'asc' }, { id: 'asc' }],
       take: 100,
-      select: { id: true, role: true, text: true, sentAt: true, meta: true },
+      select: {
+        id: true,
+        role: true,
+        text: true,
+        sentAt: true,
+        meta: true,
+        assistantTask: { select: taskStatusSelect },
+      },
     });
   }
 
@@ -74,21 +193,143 @@ export class ConversationsRepository {
     });
   }
 
-  createMessage(data: {
-    conversationId: string;
-    senderId?: string;
-    role: 'USER' | 'ASSISTANT';
-    text: string;
-    meta?: object;
-  }) {
-    return this.prisma.message.create({
-      data: {
-        id: randomUUID(),
-        ...data,
-        sentAt: new Date(),
-        ...(data.meta ? { meta: data.meta } : {}),
-      },
-      select: { id: true, role: true, text: true, sentAt: true, meta: true },
+  getAssistantTask(profileId: string, taskId: string) {
+    return this.prisma.assistantTask.findFirst({
+      where: { id: taskId, conversation: { profileId } },
+      select: taskStatusSelect,
     });
   }
+
+  async getAssistantHistory(conversationId: string) {
+    const messages = await this.prisma.message.findMany({
+      where: { conversationId, role: { not: 'SYSTEM' } },
+      orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
+      take: 100,
+      select: { role: true, text: true },
+    });
+
+    return messages.reverse().map((message) => ({
+      role: message.role as 'USER' | 'ASSISTANT' | 'MANAGER',
+      text: message.text,
+    }));
+  }
+
+  async claimNextAssistantTask(): Promise<ClaimedAssistantTask | null> {
+    const lockToken = randomUUID();
+    const query = [
+      'WITH candidate AS (',
+      '  SELECT task."id"',
+      '  FROM "assistant_tasks" AS task',
+      '  WHERE (',
+      '    (task."status" IN (\'QUEUED\'::"AssistantTaskStatus", \'RETRYING\'::"AssistantTaskStatus")',
+      '      AND task."available_at" <= CURRENT_TIMESTAMP)',
+      '    OR (task."status" = \'PROCESSING\'::"AssistantTaskStatus"',
+      '      AND task."locked_at" < CURRENT_TIMESTAMP - INTERVAL \'90 seconds\')',
+      '  )',
+      '  ORDER BY task."created_at" ASC',
+      '  FOR UPDATE SKIP LOCKED',
+      '  LIMIT 1',
+      ')',
+      'UPDATE "assistant_tasks" AS task',
+      'SET "status" = \'PROCESSING\'::"AssistantTaskStatus",',
+      '    "attempts" = task."attempts" + 1,',
+      '    "locked_at" = CURRENT_TIMESTAMP,',
+      '    "lock_token" = $1::uuid,',
+      '    "updated_at" = CURRENT_TIMESTAMP',
+      'FROM candidate',
+      'WHERE task."id" = candidate."id"',
+      'RETURNING task."id", task."conversation_id" AS "conversationId",',
+      '  task."message_id" AS "messageId", task."attempts",',
+      '  task."max_attempts" AS "maxAttempts", task."lock_token" AS "lockToken",',
+      '  (SELECT c."profile_id" FROM "conversations" c WHERE c."id" = task."conversation_id") AS "profileId"',
+    ].join('\n');
+
+    try {
+      const tasks = await this.prisma.$queryRawUnsafe<ClaimedAssistantTask[]>(query, lockToken);
+      return tasks[0] ?? null;
+    } catch (error) {
+      if (isUniqueConstraintError(error)) return null;
+      throw error;
+    }
+  }
+
+  async completeAssistantTask(task: ClaimedAssistantTask, reply: AssistantReply) {
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.assistantTask.updateMany({
+        where: {
+          id: task.id,
+          status: 'PROCESSING',
+          lockToken: task.lockToken,
+        },
+        data: {
+          status: 'COMPLETED',
+          lockedAt: null,
+          lockToken: null,
+          lastErrorCode: null,
+        },
+      });
+      if (updated.count !== 1) return false;
+
+      await tx.message.create({
+        data: {
+          id: randomUUID(),
+          conversationId: task.conversationId,
+          role: 'ASSISTANT',
+          text: reply.text,
+          sentAt: new Date(),
+          meta: {
+            sources: reply.sources,
+            ...(reply.confirmationCard
+              ? { confirmationCard: reply.confirmationCard }
+              : {}),
+          } as Prisma.InputJsonValue,
+        },
+      });
+      return true;
+    });
+  }
+
+  async retryOrFailAssistantTask(task: ClaimedAssistantTask, delayMs: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const retry = task.attempts < task.maxAttempts;
+      const updated = await tx.assistantTask.updateMany({
+        where: {
+          id: task.id,
+          status: 'PROCESSING',
+          lockToken: task.lockToken,
+        },
+        data: {
+          status: retry ? 'RETRYING' : 'FAILED',
+          availableAt: new Date(Date.now() + delayMs),
+          lockedAt: null,
+          lockToken: null,
+          lastErrorCode: 'ASSISTANT_UNAVAILABLE',
+        },
+      });
+      if (updated.count !== 1) return false;
+
+      if (!retry) {
+        await tx.message.create({
+          data: {
+            id: randomUUID(),
+            conversationId: task.conversationId,
+            role: 'SYSTEM',
+            text: 'Не удалось получить ответ помощника после нескольких попыток. Ваше сообщение сохранено. Попробуйте отправить новое сообщение или обратитесь к менеджеру.',
+            sentAt: new Date(),
+            meta: { taskId: task.id, deliveryStatus: 'FAILED' },
+          },
+        });
+      }
+      return true;
+    });
+  }
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: string }).code === 'P2002'
+  );
 }

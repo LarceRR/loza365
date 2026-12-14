@@ -3,6 +3,9 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
+  Param,
   Post,
   Query,
   Req,
@@ -21,8 +24,13 @@ import { ChatRateLimiter } from './chat-rate-limiter.js';
 import { ConversationsService } from './conversations.service.js';
 
 const sendMessageSchema = z
-  .object({ text: z.string().trim().min(1).max(2_000) })
+  .object({
+    text: z.string().trim().min(1).max(2_000),
+    clientMessageId: z.string().uuid(),
+  })
   .strict();
+
+const taskIdSchema = z.string().uuid();
 
 @Controller('chat')
 @UseGuards(SessionGuard, RolesGuard)
@@ -49,7 +57,18 @@ export class ConversationsController {
     return this.conversations.messages(user, afterId);
   }
 
+  @Get('tasks/:id')
+  getTaskStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') rawId: string,
+  ) {
+    const parsed = taskIdSchema.safeParse(rawId);
+    if (!parsed.success) throw new BadRequestException('Invalid task id');
+    return this.conversations.taskStatus(user, parsed.data);
+  }
+
   @Post('messages')
+  @HttpCode(HttpStatus.ACCEPTED)
   sendMessage(
     @CurrentUser() user: AuthenticatedUser,
     @Req() request: AuthenticatedRequest,
@@ -59,6 +78,10 @@ export class ConversationsController {
     if (!parsed.success) throw new BadRequestException('Invalid message');
     if (!request.sessionId) throw new BadRequestException('Invalid session');
     this.rateLimiter.consume(request.sessionId);
-    return this.conversations.send(user, parsed.data.text);
+    return this.conversations.send(
+      user,
+      parsed.data.text,
+      parsed.data.clientMessageId,
+    );
   }
 }
