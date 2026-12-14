@@ -87,6 +87,14 @@ enum MessageRole {
   SYSTEM
 }
 
+enum AssistantTaskStatus {
+  QUEUED
+  PROCESSING
+  RETRYING
+  COMPLETED
+  FAILED
+}
+
 enum TicketPriority {
   NORMAL
   URGENT
@@ -329,6 +337,7 @@ model Conversation {
   profile           Profile            @relation("ConversationProfile", fields: [profileId], references: [id], onDelete: Cascade)
   assignedManager   Profile?           @relation("ConversationManager", fields: [assignedManagerId], references: [id], onDelete: SetNull)
   messages          Message[]
+  assistantTasks    AssistantTask[]
   tickets           Ticket[]
   pendingActions     PendingAction[]
 
@@ -339,17 +348,41 @@ model Conversation {
 
 model Message {
   id             String       @id @db.VarChar(40)
+  sequence       BigInt       @unique @default(autoincrement()) @map("sequence")
   conversationId String       @map("conversation_id") @db.VarChar(40)
   senderId       String?      @map("sender_id") @db.VarChar(40)
   role           MessageRole
   sentAt         DateTime     @map("sent_at") @db.Timestamptz(3)
   text           String
-  meta           Json?
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  sender         Profile?     @relation("MessageSender", fields: [senderId], references: [id], onDelete: SetNull)
+  meta             Json?
+  clientMessageId  String?         @unique @map("client_message_id") @db.Uuid
+  conversation     Conversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender           Profile?        @relation("MessageSender", fields: [senderId], references: [id], onDelete: SetNull)
+  assistantTask    AssistantTask?
 
   @@index([conversationId, sentAt])
   @@map("messages")
+}
+
+model AssistantTask {
+  id             String              @id @default(uuid()) @db.Uuid
+  conversationId String              @map("conversation_id") @db.VarChar(40)
+  messageId      String              @unique @map("message_id") @db.VarChar(40)
+  status         AssistantTaskStatus @default(QUEUED)
+  attempts       Int                 @default(0)
+  maxAttempts    Int                 @default(3) @map("max_attempts")
+  availableAt    DateTime            @default(now()) @map("available_at") @db.Timestamptz(3)
+  lockedAt       DateTime?           @map("locked_at") @db.Timestamptz(3)
+  lockToken      String?             @map("lock_token") @db.Uuid
+  lastErrorCode  String?             @map("last_error_code") @db.VarChar(80)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  conversation   Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message        Message             @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  pendingAction  PendingAction?
+
+  @@index([status, availableAt, createdAt])
+  @@map("assistant_tasks")
 }
 
 model Ticket {
@@ -392,6 +425,8 @@ model PendingAction {
   profile         Profile             @relation(fields: [profileId], references: [id], onDelete: Cascade)
   conversation    Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   job             Job?
+  sourceTaskId    String?             @unique @map("source_task_id") @db.Uuid
+  sourceTask      AssistantTask?      @relation(fields: [sourceTaskId], references: [id], onDelete: SetNull)
 
   @@index([profileId, conversationId])
   @@index([expiresAt])

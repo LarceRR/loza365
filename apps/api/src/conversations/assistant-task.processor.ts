@@ -1,0 +1,111 @@
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
+import { AssistantOrchestrator } from '../assistant/assistant-orchestrator.js';
+import { ConversationsRepository } from './conversations.repository.js';
+import { ConversationsGateway } from './conversations.gateway.js';
+
+const POLL_INTERVAL_MS = 750;
+const BASE_RETRY_DELAY_MS = 2_000;
+const MAX_RETRY_DELAY_MS = 30_000;
+
+@Injectable()
+export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(AssistantTaskProcessor.name);
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private running = false;
+  private lastQueuePollErrorAt = 0;
+
+  constructor(
+    private readonly conversations: ConversationsRepository,
+    private readonly assistant: AssistantOrchestrator,
+    private readonly realtime: ConversationsGateway,
+  ) {}
+
+  onModuleInit() {
+    void this.processNext();
+    this.timer = setInterval(() => void this.processNext(), POLL_INTERVAL_MS);
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  async processNext() {
+    if (this.running) return;
+    this.running = true;
+    let task: Awaited<ReturnType<ConversationsRepository['claimNextAssistantTask']>> = null;
+
+    try {
+      task = await this.conversations.claimNextAssistantTask();
+      if (!task) return;
+
+      const processingStatus = await this.conversations.getAssistantTask(task.profileId, task.id);
+      if (processingStatus) this.realtime.publishTask(task.conversationId, processingStatus);
+
+      if (task.attempts > task.maxAttempts) {
+        const failed = await this.conversations.retryOrFailAssistantTask(task, 0);
+        if (failed) {
+          if (failed.message) this.realtime.publishMessage(task.conversationId, failed.message);
+          this.realtime.publishTask(task.conversationId, failed.task);
+        }
+        return;
+      }
+
+      const history = await this.conversations.getAssistantHistory(
+        task.conversationId,
+        task.messageId,
+      );
+      const reply = await this.assistant.respond(
+        {
+          profileId: task.profileId,
+          conversationId: task.conversationId,
+          assistantTaskId: task.id,
+        },
+        history,
+      );
+      const completed = await this.conversations.completeAssistantTask(task, reply);
+      if (completed) {
+        // Keep the typing bubble visible until the assistant reply is delivered.
+        this.realtime.publishMessage(task.conversationId, completed.message);
+        this.realtime.publishTask(task.conversationId, completed.task);
+      }
+    } catch (error) {
+      if (!task) {
+        const now = Date.now();
+        if (now - this.lastQueuePollErrorAt >= 30_000) {
+          this.logger.error('Failed to poll the assistant task queue');
+          this.lastQueuePollErrorAt = now;
+        }
+      }
+      if (task) {
+        const delay = Math.min(
+          MAX_RETRY_DELAY_MS,
+          BASE_RETRY_DELAY_MS * 2 ** Math.max(0, task.attempts - 1),
+        );
+        try {
+          const failed = await this.conversations.retryOrFailAssistantTask(task, delay);
+          if (failed) {
+            // Deliver the final assistant bubble before hiding the typing indicator.
+            if (failed.message) this.realtime.publishMessage(task.conversationId, failed.message);
+            this.realtime.publishTask(task.conversationId, failed.task);
+          }
+        } catch {
+          this.logger.error('Failed to update assistant task after provider error');
+        }
+        const errorType =
+          error instanceof Error && /^[A-Za-z][A-Za-z0-9]{0,60}$/.test(error.name)
+            ? error.name
+            : 'UnknownError';
+        this.logger.warn(
+          `Assistant task ${task.id} failed on attempt ${task.attempts} (${errorType})`,
+        );
+      }
+    } finally {
+      this.running = false;
+    }
+  }
+}

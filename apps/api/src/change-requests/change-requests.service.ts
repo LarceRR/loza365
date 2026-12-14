@@ -440,6 +440,30 @@ export class ChangeRequestsService {
 
     const expiresAt = new Date(Date.now() + ACTION_TTL_MS);
     const action = await this.repository.transaction(async (tx) => {
+      if (context.assistantTaskId) {
+        const existing = await this.repository.findBySourceTask(
+          tx,
+          context.assistantTaskId,
+        );
+        if (existing) {
+          const sameProposal =
+            existing.profileId === context.profileId &&
+            existing.conversationId === context.conversationId &&
+            existing.entity === input.entity &&
+            existing.entityId === input.entityId &&
+            existing.field === input.field &&
+            existing.oldValue === input.oldValue &&
+            existing.newValue === input.newValue &&
+            existing.expectedVersion === input.expectedVersion;
+          if (!sameProposal) {
+            throw new ConflictException(
+              'This assistant task already created a different change proposal',
+            );
+          }
+          return existing;
+        }
+      }
+
       const previousActions = await this.repository.cancelPending(tx, {
         profileId: context.profileId,
         entity: input.entity,
@@ -473,6 +497,9 @@ export class ChangeRequestsService {
         newValue: input.newValue,
         expectedVersion: input.expectedVersion,
         expiresAt,
+        ...(context.assistantTaskId
+          ? { sourceTaskId: context.assistantTaskId }
+          : {}),
       });
       await this.audit.record(tx, {
         actorId: context.profileId,

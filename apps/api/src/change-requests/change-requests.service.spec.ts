@@ -18,6 +18,7 @@ describe('ChangeRequestsService', () => {
       transaction: vi.fn(async (callback: (tx: Prisma.TransactionClient) => unknown) => callback(tx)),
       findOwnedConversation: vi.fn().mockResolvedValue({ id: 'CHAT-1' }),
       cancelPending: vi.fn().mockResolvedValue([]),
+      findBySourceTask: vi.fn().mockResolvedValue(null),
       createPending: vi.fn().mockResolvedValue({
         id: '00000000-0000-4000-8000-000000000001',
         expiresAt: new Date(Date.now() + 600_000),
@@ -105,6 +106,41 @@ describe('ChangeRequestsService', () => {
       }),
     );
     expect(profiles.findById).toHaveBeenCalledWith('U1');
+  });
+
+  it('reuses the same change proposal when an assistant task is retried', async () => {
+    const existing = {
+      id: '00000000-0000-4000-8000-000000000001',
+      profileId: 'U1',
+      conversationId: 'CHAT-1',
+      entity: 'PROFILE',
+      entityId: 'U1',
+      field: 'PROFILE_FULL_NAME',
+      oldValue: 'Иван Иванов',
+      newValue: 'Пётр Петров',
+      expectedVersion: 1,
+      expiresAt: new Date(Date.now() + 600_000),
+    };
+    const { service, repository, audit } = createService({
+      findBySourceTask: vi.fn().mockResolvedValue(existing),
+    });
+
+    const result = await service.proposeProfileNameChange(
+      {
+        profileId: 'U1',
+        conversationId: 'CHAT-1',
+        assistantTaskId: '00000000-0000-4000-8000-000000000002',
+      },
+      'Пётр Петров',
+    );
+
+    expect(result).toMatchObject({
+      status: 'confirmation_required',
+      actionId: existing.id,
+    });
+    expect(repository.cancelPending).not.toHaveBeenCalled();
+    expect(repository.createPending).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
   });
 
   it('supersedes a previous pending change even when it belongs to an older conversation', async () => {

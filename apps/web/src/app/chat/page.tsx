@@ -1,11 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
+import { io } from "socket.io-client";
 import styles from "./page.module.css";
 
 type Source = { type: "kb" | "db"; ref: string; title: string };
+type TaskStatus = "QUEUED" | "PROCESSING" | "RETRYING" | "COMPLETED" | "FAILED";
+type AssistantTask = {
+  id: string;
+  status: TaskStatus;
+  attempts: number;
+  maxAttempts: number;
+  availableAt: string;
+  lastErrorCode: string | null;
+};
 type ConfirmationCard = {
   actionId: string;
   status: "PENDING" | "CONFIRMED" | "CANCELLED" | "EXPIRED" | "FAILED";
@@ -18,18 +28,75 @@ type ConfirmationCard = {
 };
 type ChatMessage = {
   id: string;
+  sequence: string;
   role: "USER" | "ASSISTANT" | "MANAGER" | "SYSTEM";
   text: string;
   sentAt: string;
-  meta: { sources?: Source[]; confirmationCard?: ConfirmationCard } | null;
+  meta: {
+    sources?: Source[];
+    confirmationCard?: ConfirmationCard;
+    deliveryStatus?: "FAILED";
+  } | null;
+  assistantTask?: AssistantTask | null;
 };
 type Conversation = {
   id: string;
   status: "AI_ACTIVE" | "WAITING_FOR_MANAGER" | "MANAGER_ACTIVE";
   messages: ChatMessage[];
 };
+type SendResponse = {
+  conversationId: string;
+  messages: ChatMessage[];
+  task: AssistantTask | null;
+  duplicate: boolean;
+  accepted: boolean;
+};
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+const activeTaskStatuses = new Set<TaskStatus>(["QUEUED", "PROCESSING", "RETRYING"]);
+
+function preferTaskUpdate(current: AssistantTask | null | undefined, incoming: AssistantTask | null | undefined) {
+  if (!current) return incoming ?? null;
+  if (!incoming) return current;
+
+  const terminal = new Set<TaskStatus>(["COMPLETED", "FAILED"]);
+  if (terminal.has(current.status)) return current;
+  if (terminal.has(incoming.status)) return incoming;
+  if (incoming.attempts !== current.attempts) {
+    return incoming.attempts > current.attempts ? incoming : current;
+  }
+
+  const priority: Record<TaskStatus, number> = {
+    QUEUED: 0,
+    PROCESSING: 1,
+    RETRYING: 2,
+    COMPLETED: 3,
+    FAILED: 3,
+  };
+  return priority[incoming.status] > priority[current.status] ? incoming : current;
+}
+
+function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]) {
+  const merged = new Map(current.map((message) => [message.id, message]));
+  for (const message of incoming) {
+    const existing = merged.get(message.id);
+    if (!existing) {
+      merged.set(message.id, message);
+      continue;
+    }
+    const assistantTask = preferTaskUpdate(existing.assistantTask, message.assistantTask);
+    merged.set(message.id, {
+      ...existing,
+      ...message,
+      ...(assistantTask ? { assistantTask } : {}),
+    });
+  }
+  return [...merged.values()].sort((a, b) => {
+    const left = BigInt(a.sequence);
+    const right = BigInt(b.sequence);
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
+}
 
 export default function ChatPage() {
   const router = useRouter();
@@ -39,7 +106,17 @@ export default function ChatPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [actingOnChange, setActingOnChange] = useState<string | null>(null);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
   const messagesRef = useRef<ChatMessage[]>([]);
+  const requestRef = useRef<{ id: string; text: string } | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const applyMessages = useCallback((incoming: ChatMessage[]) => {
+    const next = mergeMessages(messagesRef.current, incoming);
+    messagesRef.current = next;
+    setConversation((current) => current ? { ...current, messages: next } : current);
+  }, []);
 
   const loadConversation = useCallback(async () => {
     const auth = await fetch(`${apiUrl}/auth/me`, { credentials: "include" });
@@ -48,76 +125,105 @@ export default function ChatPage() {
       return;
     }
     if (!auth.ok) throw new Error("Не удалось проверить сессию.");
+
     const response = await fetch(`${apiUrl}/chat/conversation`, {
       credentials: "include",
+      cache: "no-store",
     });
     if (!response.ok) throw new Error("Не удалось загрузить диалог.");
     const result = (await response.json()) as Conversation;
-    messagesRef.current = result.messages;
-    setConversation(result);
+    const mergedMessages = messagesRef.current.length
+      ? mergeMessages(messagesRef.current, result.messages)
+      : result.messages;
+    messagesRef.current = mergedMessages;
+    setConversation({ ...result, messages: mergedMessages });
   }, [router]);
 
   useEffect(() => {
     let active = true;
-    void Promise.resolve()
-      .then(loadConversation)
+    void loadConversation()
       .catch(() => {
         if (active) setError("Не удалось загрузить чат. Обновите страницу.");
       })
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [loadConversation]);
 
-  useEffect(() => {
-    const conversationId = conversation?.id;
-    if (!conversationId) return;
-    let active = true;
-    const timer = window.setInterval(() => {
-      const after = messagesRef.current.at(-1)?.id;
-      const query = after ? `?after=${encodeURIComponent(after)}` : "";
-      void fetch(`${apiUrl}/chat/messages${query}`, { credentials: "include" })
-        .then(async (response) => {
-          if (response.status === 401) {
-            router.replace("/login");
-            return [];
-          }
-          if (!response.ok) throw new Error("Не удалось обновить сообщения.");
-          return (await response.json()) as ChatMessage[];
-        })
-        .then((messages) => {
-          if (!active || messages.length === 0) return;
-          const known = new Set(messagesRef.current.map(({ id }) => id));
-          const next = messages.filter(({ id }) => !known.has(id));
-          if (next.length === 0) return;
-          messagesRef.current = [...messagesRef.current, ...next];
-          setConversation((current) =>
-            current ? { ...current, messages: messagesRef.current } : current,
-          );
-        })
-        .catch(() => {
-          if (active) setError("Не удалось обновить сообщения.");
-        });
-    }, 3_000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [conversation?.id, router]);
+  const applyTaskUpdate = useCallback((task: AssistantTask) => {
+    let changed = false;
+    const next = messagesRef.current.map((message) => {
+      if (message.assistantTask?.id !== task.id) return message;
+      const currentTask = message.assistantTask;
+      const preferredTask = preferTaskUpdate(currentTask, task);
+      if (preferredTask === currentTask) return message;
+      changed = true;
+      return { ...message, assistantTask: preferredTask };
+    });
+    if (changed) {
+      messagesRef.current = next;
+      setConversation((current) => current ? { ...current, messages: next } : current);
+    }
+  }, []);
 
-  async function handleChangeAction(
-    actionId: string,
-    operation: "confirm" | "cancel",
-  ) {
+  // Socket.IO delivers messages and AI task transitions in real time.
+  // REST stays authoritative and repairs any missed events after reconnect.
+  useEffect(() => {
+    if (!conversation?.id) return;
+    const socket = io(`${apiUrl}/chat`, {
+      withCredentials: true,
+      transports: ["websocket", "polling"],
+      tryAllTransports: true,
+      reconnection: true,
+      reconnectionDelay: 1_000,
+      reconnectionDelayMax: 5_000,
+      timeout: 10_000,
+    });
+
+    const onMessage = (event: { conversationId: string; message: ChatMessage }) => {
+      if (event.conversationId === conversation.id) applyMessages([event.message]);
+    };
+    const onTask = (event: { conversationId: string; task: AssistantTask }) => {
+      if (event.conversationId === conversation.id) applyTaskUpdate(event.task);
+    };
+    const onConnect = () => {
+      setRealtimeConnected(true);
+      void loadConversation().catch(() => {
+        // A later reconnect performs another authoritative REST synchronization.
+      });
+    };
+    const onDisconnect = () => setRealtimeConnected(false);
+    const onConnectError = () => setRealtimeConnected(false);
+
+    socket.on("chat:message", onMessage);
+    socket.on("chat:task", onTask);
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.on("connect_error", onConnectError);
+
+    return () => {
+      socket.off("chat:message", onMessage);
+      socket.off("chat:task", onTask);
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
+      socket.off("connect_error", onConnectError);
+      socket.disconnect();
+      setRealtimeConnected(false);
+    };
+  }, [conversation?.id, applyMessages, applyTaskUpdate, loadConversation]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [conversation?.messages.length]);
+
+  async function handleChangeAction(actionId: string, operation: "confirm" | "cancel") {
     if (actingOnChange) return;
     setActingOnChange(actionId);
     setError("");
     try {
       const response = await fetch(
-        apiUrl + "/actions/" + encodeURIComponent(actionId) + "/" + operation,
+        `${apiUrl}/actions/${encodeURIComponent(actionId)}/${operation}`,
         { method: "POST", credentials: "include" },
       );
       if (response.status === 401) {
@@ -129,48 +235,42 @@ export default function ChatPage() {
         | null;
       if (!response.ok) {
         await loadConversation().catch(() => undefined);
-        throw new Error(
-          response.status === 409
-            ? "Данные или права изменились. Проверьте обновлённый статус карточки."
-            : "Не удалось выполнить действие. Попробуйте ещё раз.",
-        );
+        throw new Error(response.status === 409
+          ? "Данные или права изменились. Проверьте обновлённый статус карточки."
+          : "Не удалось выполнить действие. Попробуйте ещё раз.");
       }
 
-      const status = operation === "confirm" ? "CONFIRMED" : "CANCELLED";
-      const update = (messages: ChatMessage[]) =>
-        messages.map((message) => {
+      const status: ConfirmationCard["status"] =
+        operation === "confirm" ? "CONFIRMED" : "CANCELLED";
+      const update = (messages: ChatMessage[]): ChatMessage[] =>
+        messages.map((message): ChatMessage => {
           const card = message.meta?.confirmationCard;
           if (!card || card.actionId !== actionId) return message;
+
+          const confirmationCard: ConfirmationCard = {
+            ...card,
+            status,
+            ...(operation === "confirm" && result ? {
+              result: {
+                changed: result.changed ?? [],
+                pending: result.pending ?? [],
+                jobId: result.jobId ?? null,
+              },
+            } : {}),
+          };
+
           return {
             ...message,
             meta: {
               ...(message.meta ?? {}),
-              confirmationCard: {
-                ...card,
-                status,
-                ...(operation === "confirm" && result
-                  ? {
-                      result: {
-                        changed: result.changed ?? [],
-                        pending: result.pending ?? [],
-                        jobId: result.jobId ?? null,
-                      },
-                    }
-                  : {}),
-              },
+              confirmationCard,
             },
           };
         });
       messagesRef.current = update(messagesRef.current);
-      setConversation((current) =>
-        current ? { ...current, messages: update(current.messages) } : current,
-      );
+      setConversation((current) => current ? { ...current, messages: update(current.messages) } : current);
     } catch (actionError) {
-      setError(
-        actionError instanceof Error
-          ? actionError.message
-          : "Не удалось выполнить действие.",
-      );
+      setError(actionError instanceof Error ? actionError.message : "Не удалось выполнить действие.");
     } finally {
       setActingOnChange(null);
     }
@@ -180,34 +280,62 @@ export default function ChatPage() {
     event.preventDefault();
     const text = draft.trim();
     if (!text || sending) return;
+
+    const requestId = requestRef.current?.text === text
+      ? requestRef.current.id
+      : crypto.randomUUID();
+    requestRef.current = { id: requestId, text };
     setSending(true);
     setError("");
+
     try {
       const response = await fetch(`${apiUrl}/chat/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, clientMessageId: requestId }),
       });
       if (response.status === 401) {
         router.replace("/login");
         return;
       }
-      if (!response.ok) throw new Error("Не удалось отправить сообщение.");
-      const result = (await response.json()) as {
-        messages: ChatMessage[];
-      };
-      const known = new Set(messagesRef.current.map(({ id }) => id));
-      const next = result.messages.filter(({ id }) => !known.has(id));
-      messagesRef.current = [...messagesRef.current, ...next];
-      setConversation((current) =>
-        current ? { ...current, messages: messagesRef.current } : current,
-      );
+      const result = (await response.json().catch(() => null)) as SendResponse | null;
+      if (!response.ok || !result?.accepted) {
+        throw new Error(response.status === 429
+          ? "Слишком много сообщений подряд. Подождите немного и повторите."
+          : "Не удалось подтвердить приём сообщения. Текст остался в поле.");
+      }
+
+      applyMessages(result.messages);
       setDraft("");
-    } catch {
-      setError("Не удалось отправить сообщение. Попробуйте ещё раз.");
+      requestRef.current = null;
+      requestAnimationFrame(() => {
+        if (composerRef.current) composerRef.current.style.height = "auto";
+      });
+    } catch (sendError) {
+      setError(sendError instanceof Error
+        ? sendError.message
+        : "Не удалось отправить сообщение. Текст остался в поле.");
     } finally {
       setSending(false);
+      composerRef.current?.focus();
+    }
+  }
+
+  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  }
+
+  function handleDraftChange(value: string) {
+    setDraft(value);
+    setError("");
+    const input = composerRef.current;
+    if (input) {
+      input.style.height = "auto";
+      input.style.height = `${Math.min(input.scrollHeight, 180)}px`;
     }
   }
 
@@ -215,128 +343,98 @@ export default function ChatPage() {
     <main className={styles.page}>
       <section className={styles.panel} aria-labelledby="chat-title">
         <header className={styles.header}>
-          <div>
-            <p className={styles.brand}>Loza365 · Поддержка</p>
+          <div className={styles.heading}>
+            <p className={styles.brand}>Loza365 <span>·</span> Поддержка</p>
             <h1 id="chat-title">Диалог</h1>
           </div>
-          <a href="/login" className={styles.back}>
-            Сменить профиль
-          </a>
+          <div className={styles.headerActions}>
+            <span className={styles.secureLabel}>Защищённый чат</span>
+            <a href="/login" className={styles.back}>Сменить профиль</a>
+          </div>
         </header>
+
         {conversation && (
-          <p className={styles.mode} role="status">
-            {conversation.status === "AI_ACTIVE"
-              ? "Вам отвечает помощник"
-              : "Вам отвечает менеджер"}
-          </p>
+          <div className={styles.conversationBar}>
+            <span className={styles.statusDot} />
+            <span>{conversation.status === "AI_ACTIVE" ? "Виртуальный ассистент" : "Поддержка менеджера"}</span>
+            <span className={styles.conversationHint}>Обычно отвечаем быстро</span>
+            <span className={styles.connectionState} data-connected={realtimeConnected}>{realtimeConnected ? "Онлайн" : "Подключение…"}</span>
+          </div>
         )}
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
-        <div className={styles.messages} aria-live="polite">
+
+        {error && <p className={styles.error} role="alert">{error}</p>}
+
+        <div className={styles.messages} aria-live="polite" aria-busy={loading}>
           {loading ? (
-            <p className={styles.placeholder}>Загружаем диалог…</p>
+            <p className={styles.placeholder}>Загружаем историю диалога…</p>
           ) : conversation?.messages.length ? (
             conversation.messages.map((message) => (
               <article
-                className={`${styles.message} ${
-                  message.role === "USER" ? styles.userMessage : ""
-                }`}
+                className={[
+                  styles.message,
+                  message.role === "USER" ? styles.userMessage : "",
+                  message.role === "SYSTEM" && message.meta?.deliveryStatus !== "FAILED"
+                    ? styles.systemMessage
+                    : "",
+                ].filter(Boolean).join(" ")}
                 key={message.id}
               >
-                <p className={styles.role}>
-                  {message.role === "USER"
-                    ? "Вы"
-                    : message.role === "MANAGER"
-                      ? "Менеджер"
-                      : "Помощник"}
-                </p>
+                <div className={styles.messageMeta}>
+                  <span className={styles.role}>
+                    {message.role === "USER" ? "Вы" : message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" && message.meta?.deliveryStatus !== "FAILED" ? "Система" : "Ассистент"}
+                  </span>
+                  <time dateTime={message.sentAt}>
+                    {new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
+                  </time>
+                </div>
                 <p className={styles.text}>{message.text}</p>
+
                 {message.meta?.sources && message.meta.sources.length > 0 && (
                   <div className={styles.sources}>
                     <span>Источники</span>
-                    <ul>
-                      {message.meta.sources.map((source) => (
-                        <li key={`${source.type}:${source.ref}`}>
-                          {source.title}
-                        </li>
-                      ))}
-                    </ul>
+                    <ul>{message.meta.sources.map((source) => (
+                      <li key={`${source.type}:${source.ref}`}>{source.title}</li>
+                    ))}</ul>
                   </div>
                 )}
+
                 {message.meta?.confirmationCard && (
                   <section className={styles.confirmation} aria-label="Подтверждение изменения">
                     <div className={styles.confirmationHeader}>
                       <strong>Подтвердите изменение</strong>
                       <span className={styles.confirmationStatus}>
-                        {message.meta.confirmationCard.status === "PENDING"
-                          ? "Ожидает подтверждения"
-                          : message.meta.confirmationCard.status === "CONFIRMED"
-                            ? "Подтверждено"
-                            : message.meta.confirmationCard.status === "CANCELLED"
-                              ? "Отменено"
-                              : message.meta.confirmationCard.status === "EXPIRED"
-                                ? "Срок истёк"
-                                : "Не выполнено"}
+                        {message.meta.confirmationCard.status === "PENDING" ? "Ожидает подтверждения"
+                          : message.meta.confirmationCard.status === "CONFIRMED" ? "Подтверждено"
+                          : message.meta.confirmationCard.status === "CANCELLED" ? "Отменено"
+                          : message.meta.confirmationCard.status === "EXPIRED" ? "Срок истёк" : "Не выполнено"}
                       </span>
                     </div>
-                    <p className={styles.confirmationLabel}>
-                      {message.meta.confirmationCard.label}
-                    </p>
+                    <p className={styles.confirmationLabel}>{message.meta.confirmationCard.label}</p>
                     <dl className={styles.confirmationDiff}>
-                      <div>
-                        <dt>Было</dt>
-                        <dd>{message.meta.confirmationCard.oldValue ?? "Не указано"}</dd>
-                      </div>
-                      <div>
-                        <dt>Станет</dt>
-                        <dd>{message.meta.confirmationCard.newValue}</dd>
-                      </div>
+                      <div><dt>Было</dt><dd>{message.meta.confirmationCard.oldValue ?? "Не указано"}</dd></div>
+                      <div><dt>Станет</dt><dd>{message.meta.confirmationCard.newValue}</dd></div>
                     </dl>
                     {message.meta.confirmationCard.pdfReissue && (
-                      <p className={styles.confirmationNote}>
-                        После подтверждения задача на обновление PDF будет поставлена в очередь.
-                      </p>
+                      <p className={styles.confirmationNote}>После подтверждения задача на обновление PDF будет поставлена в очередь.</p>
                     )}
                     {message.meta.confirmationCard.status === "PENDING" ? (
                       <>
                         <p className={styles.confirmationExpiry}>
                           Действует до {new Date(message.meta.confirmationCard.expiresAt).toLocaleTimeString("ru-RU", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            timeZone: "Europe/Moscow",
+                            hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow",
                           })} МСК.
                         </p>
                         <div className={styles.confirmationActions}>
-                          <button
-                            type="button"
-                            onClick={() => handleChangeAction(message.meta!.confirmationCard!.actionId, "confirm")}
-                            disabled={actingOnChange !== null}
-                          >
-                            {actingOnChange === message.meta.confirmationCard.actionId
-                              ? "Обрабатываем…"
-                              : "Подтвердить"}
+                          <button type="button" onClick={() => handleChangeAction(message.meta!.confirmationCard!.actionId, "confirm")} disabled={actingOnChange !== null}>
+                            {actingOnChange === message.meta.confirmationCard.actionId ? "Обрабатываем…" : "Подтвердить"}
                           </button>
-                          <button
-                            type="button"
-                            className={styles.cancelAction}
-                            onClick={() => handleChangeAction(message.meta!.confirmationCard!.actionId, "cancel")}
-                            disabled={actingOnChange !== null}
-                          >
-                            Отменить
-                          </button>
+                          <button type="button" className={styles.cancelAction} onClick={() => handleChangeAction(message.meta!.confirmationCard!.actionId, "cancel")} disabled={actingOnChange !== null}>Отменить</button>
                         </div>
                       </>
                     ) : (
                       <div className={styles.confirmationResult}>
-                        {message.meta.confirmationCard.result?.changed?.map((line) => (
-                          <p key={line}>{line}</p>
-                        ))}
-                        {message.meta.confirmationCard.result?.pending?.map((line) => (
-                          <p key={line}>{line}</p>
-                        ))}
+                        {message.meta.confirmationCard.result?.changed?.map((line) => <p key={line}>{line}</p>)}
+                        {message.meta.confirmationCard.result?.pending?.map((line) => <p key={line}>{line}</p>)}
                       </div>
                     )}
                   </section>
@@ -344,28 +442,54 @@ export default function ChatPage() {
               </article>
             ))
           ) : (
-            <p className={styles.placeholder}>Напишите, чем мы можем помочь.</p>
+            <div className={styles.emptyState}>
+              <span className={styles.emptyMark}>L</span>
+              <strong>Чем можем помочь?</strong>
+              <p>Напишите вопрос о заказе, сертификате или услуге.</p>
+            </div>
           )}
+          {conversation?.messages.some(
+            (message) =>
+              message.role === "USER" &&
+              message.assistantTask &&
+              activeTaskStatuses.has(message.assistantTask.status),
+          ) && (
+            <article className={`${styles.message} ${styles.assistantTyping}`} aria-label="Ассистент печатает">
+              <div className={styles.messageMeta}>
+                <span className={styles.role}>Ассистент</span>
+              </div>
+              <div className={styles.typingDots} role="status" aria-label="Ассистент печатает">
+                <span />
+                <span />
+                <span />
+              </div>
+            </article>
+          )}
+          <div ref={messagesEndRef} />
         </div>
+
         <form className={styles.composer} onSubmit={sendMessage}>
-          <label className={styles.srOnly} htmlFor="chat-message">
-            Сообщение
-          </label>
-          <textarea
-            id="chat-message"
-            value={draft}
-            maxLength={2_000}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder={
-              conversation?.status === "AI_ACTIVE"
-                ? "Напишите сообщение…"
-                : "Вам отвечает менеджер"
-            }
-            disabled={loading || sending}
-            rows={3}
-          />
-          <button type="submit" disabled={loading || sending || !draft.trim()}>
-            {sending ? "Отправляем…" : "Отправить"}
+          <div className={styles.composerField}>
+            <label className={styles.srOnly} htmlFor="chat-message">Сообщение</label>
+            <textarea
+              ref={composerRef}
+              id="chat-message"
+              value={draft}
+              maxLength={2_000}
+              onChange={(event) => handleDraftChange(event.target.value)}
+              onKeyDown={handleComposerKeyDown}
+              placeholder={conversation?.status === "AI_ACTIVE" ? "Напишите сообщение…" : "Напишите сообщение менеджеру…"}
+              disabled={loading || sending}
+              rows={1}
+            />
+            <div className={styles.composerMeta}>
+              <span>Enter — отправить · Shift + Enter — новая строка</span>
+              <span>{draft.length.toLocaleString("ru-RU")} / 2 000</span>
+            </div>
+          </div>
+          <button type="submit" className={styles.sendButton} disabled={loading || sending || !draft.trim()}>
+            {sending ? <><span className={styles.buttonSpinner} /> Отправляем</> : "Отправить"}
+            {!sending && <span aria-hidden="true">↗</span>}
           </button>
         </form>
       </section>

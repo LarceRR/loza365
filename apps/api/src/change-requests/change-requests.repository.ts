@@ -66,6 +66,10 @@ export class ChangeRequestsRepository {
     return previous;
   }
 
+  findBySourceTask(tx: Prisma.TransactionClient, sourceTaskId: string) {
+    return tx.pendingAction.findUnique({ where: { sourceTaskId } });
+  }
+
   createPending(
     tx: Prisma.TransactionClient,
     input: {
@@ -78,10 +82,15 @@ export class ChangeRequestsRepository {
       newValue: string;
       expectedVersion: number;
       expiresAt: Date;
+      sourceTaskId?: string;
     },
   ) {
     return tx.pendingAction.create({
-      data: { ...input, status: 'PENDING' },
+      data: {
+        ...input,
+        ...(input.sourceTaskId ? { sourceTaskId: input.sourceTaskId } : {}),
+        status: 'PENDING',
+      },
     });
   }
 
