@@ -6,11 +6,12 @@ import { ConversationsRepository } from './conversations.repository.js';
 import { ConversationsService } from './conversations.service.js';
 import { AssistantTaskProcessor } from './assistant-task.processor.js';
 import { ChatRateLimiter } from './chat-rate-limiter.js';
+import { ConversationsGateway } from './conversations.gateway.js';
 
 @Module({
   imports: [AssistantModule, AuthModule],
   controllers: [ConversationsController],
-  providers: [ConversationsRepository, ConversationsService, ChatRateLimiter, AssistantTaskProcessor],
+  providers: [ConversationsRepository, ConversationsService, ConversationsGateway, ChatRateLimiter, AssistantTaskProcessor],
   exports: [ConversationsService],
 })
 export class ConversationsModule {}
