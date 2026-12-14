@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
+import { io } from "socket.io-client";
 import styles from "./page.module.css";
 
 type Source = { type: "kb" | "db"; ref: string; title: string };
@@ -83,6 +84,7 @@ export default function ChatPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [actingOnChange, setActingOnChange] = useState<string | null>(null);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
   const messagesRef = useRef<ChatMessage[]>([]);
   const requestRef = useRef<{ id: string; text: string } | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -108,8 +110,11 @@ export default function ChatPage() {
     });
     if (!response.ok) throw new Error("Не удалось загрузить диалог.");
     const result = (await response.json()) as Conversation;
-    messagesRef.current = result.messages;
-    setConversation(result);
+    const mergedMessages = messagesRef.current.length
+      ? mergeMessages(messagesRef.current, result.messages)
+      : result.messages;
+    messagesRef.current = mergedMessages;
+    setConversation({ ...result, messages: mergedMessages });
   }, [router]);
 
   useEffect(() => {
@@ -124,110 +129,70 @@ export default function ChatPage() {
     return () => { active = false; };
   }, [loadConversation]);
 
-  // Poll for newly created assistant/system messages.
+  const applyTaskUpdate = useCallback((task: AssistantTask) => {
+    let changed = false;
+    const next = messagesRef.current.map((message) => {
+      if (message.assistantTask?.id !== task.id) return message;
+      const currentTask = message.assistantTask;
+      if (
+        currentTask.status === task.status &&
+        currentTask.attempts === task.attempts &&
+        currentTask.maxAttempts === task.maxAttempts &&
+        currentTask.availableAt === task.availableAt &&
+        currentTask.lastErrorCode === task.lastErrorCode
+      ) return message;
+      changed = true;
+      return { ...message, assistantTask: task };
+    });
+    if (changed) {
+      messagesRef.current = next;
+      setConversation((current) => current ? { ...current, messages: next } : current);
+    }
+  }, []);
+
+  // Socket.IO delivers messages and AI task transitions in real time.
+  // REST stays authoritative and repairs any missed events after reconnect.
   useEffect(() => {
     if (!conversation?.id) return;
-    let active = true;
-    let busy = false;
+    const socket = io(`${apiUrl}/chat`, {
+      withCredentials: true,
+      reconnection: true,
+      reconnectionDelay: 1_000,
+      reconnectionDelayMax: 5_000,
+      timeout: 10_000,
+    });
 
-    const refresh = async () => {
-      if (busy) return;
-      busy = true;
-      try {
-        const after = messagesRef.current.at(-1)?.id;
-        const query = after ? `?after=${encodeURIComponent(after)}` : "";
-        const response = await fetch(`${apiUrl}/chat/messages${query}`, {
-          credentials: "include",
-          cache: "no-store",
-        });
-        if (response.status === 401) {
-          router.replace("/login");
-          return;
-        }
-        if (!response.ok) return;
-        const incoming = (await response.json()) as ChatMessage[];
-        if (active && incoming.length) applyMessages(incoming);
-      } catch {
-        // Polling is best-effort; do not turn a transient refresh issue into
-        // a send failure or interrupt the customer's draft.
-      } finally {
-        busy = false;
-      }
+    const onMessage = (event: { conversationId: string; message: ChatMessage }) => {
+      if (event.conversationId === conversation.id) applyMessages([event.message]);
     };
+    const onTask = (event: { conversationId: string; task: AssistantTask }) => {
+      if (event.conversationId === conversation.id) applyTaskUpdate(event.task);
+    };
+    const onConnect = () => {
+      setRealtimeConnected(true);
+      void loadConversation().catch(() => {
+        // A later reconnect performs another authoritative REST synchronization.
+      });
+    };
+    const onDisconnect = () => setRealtimeConnected(false);
+    const onConnectError = () => setRealtimeConnected(false);
 
-    const timer = window.setInterval(() => void refresh(), 2_000);
+    socket.on("chat:message", onMessage);
+    socket.on("chat:task", onTask);
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.on("connect_error", onConnectError);
+
     return () => {
-      active = false;
-      window.clearInterval(timer);
+      socket.off("chat:message", onMessage);
+      socket.off("chat:task", onTask);
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
+      socket.off("connect_error", onConnectError);
+      socket.disconnect();
+      setRealtimeConnected(false);
     };
-  }, [conversation?.id, applyMessages, router]);
-
-  // Poll all outstanding assistant task states in one authenticated request.
-  useEffect(() => {
-    if (!conversation?.messages.length) return;
-    const pending = conversation.messages
-      .map((message) => message.assistantTask)
-      .filter((task): task is AssistantTask =>
-        Boolean(task && activeTaskStatuses.has(task.status)),
-      );
-    if (!pending.length) return;
-
-    let active = true;
-    let busy = false;
-    const refreshTasks = async () => {
-      if (busy) return;
-      busy = true;
-      try {
-        const ids = [...new Set(pending.map((task) => task.id))];
-        const response = await fetch(
-          `${apiUrl}/chat/tasks?ids=${encodeURIComponent(ids.join(","))}`,
-          { credentials: "include", cache: "no-store" },
-        );
-        if (response.status === 401) {
-          router.replace("/login");
-          return;
-        }
-        if (!response.ok) return;
-        const updates = (await response.json()) as AssistantTask[];
-        if (!active) return;
-
-        const updatesById = new Map(updates.map((task) => [task.id, task] as const));
-        let changed = false;
-        const next = messagesRef.current.map((message) => {
-          const currentTask = message.assistantTask;
-          if (!currentTask) return message;
-          const updated = updatesById.get(currentTask.id);
-          if (!updated) return message;
-          const same =
-            currentTask.status === updated.status &&
-            currentTask.attempts === updated.attempts &&
-            currentTask.maxAttempts === updated.maxAttempts &&
-            currentTask.availableAt === updated.availableAt &&
-            currentTask.lastErrorCode === updated.lastErrorCode;
-          if (same) return message;
-          changed = true;
-          return { ...message, assistantTask: updated };
-        });
-        if (changed) {
-          messagesRef.current = next;
-          setConversation((current) =>
-            current ? { ...current, messages: next } : current,
-          );
-        }
-      } catch {
-        // Task state will be checked again on the next poll.
-      } finally {
-        busy = false;
-      }
-    };
-
-    const timer = window.setInterval(() => void refreshTasks(), 1_000);
-    void refreshTasks();
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [conversation?.messages, router]);
+  }, [conversation?.id, applyMessages, applyTaskUpdate, loadConversation]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -374,6 +339,7 @@ export default function ChatPage() {
             <span className={styles.statusDot} />
             <span>{conversation.status === "AI_ACTIVE" ? "Виртуальный помощник" : "Поддержка менеджера"}</span>
             <span className={styles.conversationHint}>Обычно отвечаем быстро</span>
+            <span className={styles.connectionState} data-connected={realtimeConnected}>{realtimeConnected ? "Онлайн" : "Подключение…"}</span>
           </div>
         )}
 
