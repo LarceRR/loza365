@@ -64,4 +64,17 @@ export class PinoLogger implements LoggerService {
   fatal(message: unknown, ...optionalParams: unknown[]): void {
     logger.fatal({ context: optionalParams[0] }, String(message));
   }
+
+  httpRequest(fields: {
+    requestId: string;
+    method: string;
+    route: string;
+    statusCode: number;
+    durationMs: number;
+  }): void {
+    const message = `${fields.method} ${fields.route} ${fields.statusCode}`;
+    if (fields.statusCode >= 500) logger.error(fields, message);
+    else if (fields.statusCode >= 400) logger.warn(fields, message);
+    else logger.info(fields, message);
+  }
 }
