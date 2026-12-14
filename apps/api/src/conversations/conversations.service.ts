@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { ConversationsRepository } from './conversations.repository.js';
+import { ConversationsGateway } from './conversations.gateway.js';
 
 type ActiveConversation = NonNullable<
   Awaited<ReturnType<ConversationsRepository['findActiveForProfile']>>
@@ -8,7 +9,10 @@ type ActiveConversation = NonNullable<
 
 @Injectable()
 export class ConversationsService {
-  constructor(private readonly conversations: ConversationsRepository) {}
+  constructor(
+    private readonly conversations: ConversationsRepository,
+    private readonly realtime: ConversationsGateway,
+  ) {}
 
   async getCurrent(profile: AuthenticatedUser) {
     let conversation = await this.conversations.findActiveForProfile(
@@ -69,6 +73,11 @@ export class ConversationsService {
       clientMessageId,
       enqueueAssistant: activeConversation.status === 'AI_ACTIVE',
     });
+
+    if (!accepted.duplicate) {
+      this.realtime.publishMessage(activeConversation.id, accepted.message);
+      if (accepted.task) this.realtime.publishTask(activeConversation.id, accepted.task);
+    }
 
     return {
       conversationId: activeConversation.id,
