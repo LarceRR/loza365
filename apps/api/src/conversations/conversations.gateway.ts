@@ -2,10 +2,11 @@ import { Inject, Logger } from '@nestjs/common';
 import {
   OnGatewayConnection,
   OnGatewayDisconnect,
+  OnGatewayInit,
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import type { Server, Socket } from 'socket.io';
+import type { Namespace, Socket } from 'socket.io';
 import { APP_ENV } from '../config/env.js';
 import type { AppEnvironment } from '../config/env.js';
 import { SessionGuard } from '../auth/session.guard.js';
@@ -14,7 +15,10 @@ import { ConversationsRepository } from './conversations.repository.js';
 const logger = new Logger('ConversationsGateway');
 
 type RealtimeSocket = Socket & {
-  data: { profileId?: string; conversationId?: string };
+  data: {
+    profileId?: string;
+    conversationId?: string;
+  };
 };
 
 export function conversationRoom(conversationId: string): string {
@@ -33,10 +37,13 @@ export function conversationRoom(conversationId: string): string {
   },
 })
 export class ConversationsGateway
-  implements OnGatewayConnection<RealtimeSocket>, OnGatewayDisconnect<RealtimeSocket>
+  implements
+    OnGatewayInit<Namespace>,
+    OnGatewayConnection<RealtimeSocket>,
+    OnGatewayDisconnect<RealtimeSocket>
 {
   @WebSocketServer()
-  server!: Server;
+  namespace!: Namespace;
 
   constructor(
     private readonly sessions: SessionGuard,
@@ -44,34 +51,50 @@ export class ConversationsGateway
     @Inject(APP_ENV) private readonly environment: AppEnvironment,
   ) {}
 
+  afterInit(namespace: Namespace): void {
+    // Socket.IO middleware runs before the connection is accepted, unlike
+    // async handleConnection hooks which Nest does not await as a gate.
+    namespace.use((client, next) => {
+      void this.authenticate(client as RealtimeSocket)
+        .then(() => next())
+        .catch(() => next(new Error('Unauthorized')));
+    });
+  }
+
+  private async authenticate(client: RealtimeSocket): Promise<void> {
+    const origin = client.handshake.headers.origin;
+    if (
+      typeof origin !== 'string' ||
+      new URL(origin).origin !== new URL(this.environment.WEB_ORIGIN).origin
+    ) {
+      throw new Error('Untrusted origin');
+    }
+
+    const authenticated = await this.sessions.authenticateCookieHeader(
+      client.handshake.headers.cookie,
+    );
+    if (!authenticated || authenticated.user.role !== 'CLIENT') {
+      throw new Error('Unauthorized session');
+    }
+    client.data.profileId = authenticated.user.profileId;
+  }
+
   async handleConnection(client: RealtimeSocket): Promise<void> {
     try {
-      const origin = client.handshake.headers.origin;
-      if (
-        typeof origin !== 'string' ||
-        new URL(origin).origin !== new URL(this.environment.WEB_ORIGIN).origin
-      ) {
+      const profileId = client.data.profileId;
+      if (!profileId) {
         client.disconnect(true);
         return;
       }
 
-      const authenticated = await this.sessions.authenticateCookieHeader(
-        client.handshake.headers.cookie,
-      );
-      if (!authenticated || authenticated.user.role !== 'CLIENT') {
-        client.disconnect(true);
-        return;
-      }
-
-      const conversation = await this.conversations.findActiveForProfile(
-        authenticated.user.profileId,
-      );
+      // Never accept a conversation ID from the browser. Resolve the room
+      // from the authenticated profile on the server.
+      const conversation = await this.conversations.findActiveForProfile(profileId);
       if (!conversation) {
         client.disconnect(true);
         return;
       }
 
-      client.data.profileId = authenticated.user.profileId;
       client.data.conversationId = conversation.id;
       await client.join(conversationRoom(conversation.id));
       client.emit('chat:ready', {
@@ -80,7 +103,6 @@ export class ConversationsGateway
       });
       logger.log(`Client connected to conversation ${conversation.id}`);
     } catch {
-      // Authentication and room lookup failures never expose details to the client.
       client.disconnect(true);
     }
   }
@@ -92,14 +114,14 @@ export class ConversationsGateway
   }
 
   publishMessage(conversationId: string, message: unknown): void {
-    this.server?.to(conversationRoom(conversationId)).emit('chat:message', {
+    this.namespace?.to(conversationRoom(conversationId)).emit('chat:message', {
       conversationId,
       message,
     });
   }
 
   publishTask(conversationId: string, task: unknown): void {
-    this.server?.to(conversationRoom(conversationId)).emit('chat:task', {
+    this.namespace?.to(conversationRoom(conversationId)).emit('chat:task', {
       conversationId,
       task,
     });
