@@ -16,7 +16,6 @@ const logger = new Logger('ConversationsGateway');
 type RealtimeSocket = Socket & {
   data: { profileId?: string; conversationId?: string };
 };
-type SocketMiddleware = (client: Socket, next: (error?: Error) => void) => void;
 
 export function conversationRoom(conversationId: string): string {
   return `conversation:${conversationId}`;
