@@ -378,8 +378,8 @@ export class ConversationsRepository {
           data: {
             id: randomUUID(),
             conversationId: task.conversationId,
-            role: 'SYSTEM',
-            text: 'Не удалось получить ответ помощника после нескольких попыток. Ваше сообщение сохранено. Попробуйте отправить новое сообщение или обратитесь к менеджеру.',
+            role: 'ASSISTANT',
+            text: 'Не удалось получить ответ. Ваше сообщение сохранено. Попробуйте ещё раз позже или обратитесь к менеджеру.',
             sentAt: new Date(),
             meta: { taskId: task.id, deliveryStatus: 'FAILED' },
           },
