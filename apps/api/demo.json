@@ -1,0 +1,1634 @@
+{
+  "meta": {
+    "project": "Loza365",
+    "schemaVersion": 2,
+    "synthetic": true,
+    "asOf": "2026-12-14T12:00:00+03:00",
+    "timeZone": "Europe/Moscow",
+    "notes": [
+      "Учебный срез на полдень 14 декабря. Для демонстрации можно зафиксировать часы на момент выгрузки. Время событий содержит смещение от UTC.",
+      "Заказ объединяет позиции. Сертификат относится к одной позиции. История владения и привязка лозы заданы интервалами с открытой правой границей. Пустая дата окончания означает, что запись действует.",
+      "Статус канала относится к конкретному получателю и снимку. Попытки доставки приведены отдельно. Время отправки не подтверждает прочтение.",
+      "Выгрузка предназначена для импорта на сервер. Вход под тестовым профилем и почтовый ящик реализуются на стенде."
+    ]
+  },
+  "profiles": [
+    {
+      "id": "U1",
+      "fullName": "Соколва Анна Игоревна",
+      "loginEmail": "account1@example.test",
+      "role": "CLIENT",
+      "revision": 1
+    },
+    {
+      "id": "U2",
+      "fullName": "Миронов Илья Павлович",
+      "loginEmail": "account2@example.test",
+      "role": "CLIENT",
+      "revision": 1
+    },
+    {
+      "id": "U3",
+      "fullName": "Лукина Вера Олеговна",
+      "loginEmail": "account3@example.test",
+      "role": "CLIENT",
+      "revision": 1
+    },
+    {
+      "id": "U4",
+      "fullName": "Белов Олег Ильич",
+      "loginEmail": "account4@example.test",
+      "role": "CLIENT",
+      "revision": 1
+    },
+    {
+      "id": "U5",
+      "fullName": "Орлова Мария Петровна",
+      "loginEmail": "account5@example.test",
+      "role": "CLIENT",
+      "revision": 1
+    },
+    {
+      "id": "U6",
+      "fullName": "Ветров Максим Андреевич",
+      "loginEmail": "account6@example.test",
+      "role": "CLIENT",
+      "revision": 1
+    },
+    {
+      "id": "U7",
+      "fullName": "Волкова Нина Юрьевна",
+      "loginEmail": "account7@example.test",
+      "role": "CLIENT",
+      "revision": 1
+    },
+    {
+      "id": "U8",
+      "fullName": "Зорин Лев Денисович",
+      "loginEmail": "account8@example.test",
+      "role": "MANAGER",
+      "revision": 1
+    },
+    {
+      "id": "U9",
+      "fullName": "Миронов Илья Павлович",
+      "loginEmail": "account9@example.test",
+      "role": "CLIENT",
+      "revision": 1
+    },
+    {
+      "id": "U10",
+      "fullName": "Седова Ирина Львовна",
+      "loginEmail": "account10@example.test",
+      "role": "CLIENT",
+      "revision": 1
+    },
+    {
+      "id": "U11",
+      "fullName": "Никитин Пётр Олегович",
+      "loginEmail": "account11@example.test",
+      "role": "CLIENT",
+      "revision": 1
+    },
+    {
+      "id": "U12",
+      "fullName": "Панова Алина Романовна",
+      "loginEmail": "account12@example.test",
+      "role": "MANAGER",
+      "revision": 1
+    }
+  ],
+  "telegramConnections": [
+    {
+      "id": "TG1",
+      "profileId": "U1",
+      "connectedAt": "2026-12-01T10:00:00+03:00",
+      "disconnectedAt": null
+    },
+    {
+      "id": "TG3",
+      "profileId": "U3",
+      "connectedAt": "2026-12-01T10:00:00+03:00",
+      "disconnectedAt": null
+    },
+    {
+      "id": "TG4",
+      "profileId": "U4",
+      "connectedAt": "2026-12-01T10:00:00+03:00",
+      "disconnectedAt": null
+    },
+    {
+      "id": "TG5",
+      "profileId": "U5",
+      "connectedAt": "2026-12-01T10:00:00+03:00",
+      "disconnectedAt": null
+    },
+    {
+      "id": "TG6",
+      "profileId": "U6",
+      "connectedAt": "2026-12-01T10:00:00+03:00",
+      "disconnectedAt": null
+    },
+    {
+      "id": "TG9",
+      "profileId": "U9",
+      "connectedAt": "2026-12-01T10:00:00+03:00",
+      "disconnectedAt": null
+    },
+    {
+      "id": "TG10",
+      "profileId": "U10",
+      "connectedAt": "2026-12-14T09:30:00+03:00",
+      "disconnectedAt": null
+    },
+    {
+      "id": "TG11",
+      "profileId": "U11",
+      "connectedAt": "2026-12-01T10:00:00+03:00",
+      "disconnectedAt": null
+    },
+    {
+      "id": "TG2",
+      "profileId": "U2",
+      "connectedAt": "2026-12-01T10:00:00+03:00",
+      "disconnectedAt": "2026-12-09T10:00:00+03:00"
+    }
+  ],
+  "orders": [
+    {
+      "id": "ORD-4101",
+      "buyerId": "U1",
+      "createdAt": "2026-12-01T08:30:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "order1@example.test",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "ORD-4102",
+      "buyerId": "U1",
+      "createdAt": "2026-12-01T08:30:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "order2@example.test",
+      "status": "ISSUED"
+    },
+    {
+      "id": "ORD-4103",
+      "buyerId": "U1",
+      "createdAt": "2026-12-01T08:30:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "order3@example.test",
+      "status": "ISSUED"
+    },
+    {
+      "id": "ORD-4104",
+      "buyerId": "U1",
+      "createdAt": "2026-12-01T08:30:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "order4@example.test",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "ORD-4105",
+      "buyerId": "U3",
+      "createdAt": "2026-12-01T08:30:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "order5@example.test",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "ORD-4106",
+      "buyerId": "U3",
+      "createdAt": "2026-12-01T08:30:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "order6@example.test",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "ORD-4107",
+      "buyerId": "U4",
+      "createdAt": "2026-12-01T08:30:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "order7@example.test",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "ORD-4108",
+      "buyerId": "U5",
+      "createdAt": "2026-12-01T08:30:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "order8@example.test",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "ORD-4109",
+      "buyerId": "U6",
+      "createdAt": "2026-12-01T08:30:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "order9@example.test",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "ORD-4110",
+      "buyerId": "U6",
+      "createdAt": "2026-12-01T08:30:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "order10@example.test",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "ORD-4111",
+      "buyerId": "U4",
+      "createdAt": "2026-12-01T08:30:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "order11@example.test",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "ORD-4112",
+      "buyerId": "U1",
+      "createdAt": "2026-12-01T08:30:00+03:00",
+      "paymentStatus": "PENDING",
+      "deliveryEmail": "order12@example.test",
+      "status": "AWAITING_PAYMENT"
+    },
+    {
+      "id": "ORD-4113",
+      "buyerId": "U1",
+      "createdAt": "2026-12-01T09:00:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "box4113@example.test",
+      "status": "ISSUED"
+    },
+    {
+      "id": "ORD-4114",
+      "buyerId": "U10",
+      "createdAt": "2026-12-01T09:00:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "box4114@example.test",
+      "status": "ISSUED"
+    },
+    {
+      "id": "ORD-4115",
+      "buyerId": "U11",
+      "createdAt": "2026-12-01T09:00:00+03:00",
+      "paymentStatus": "PAID",
+      "deliveryEmail": "box4115@example.test",
+      "status": "ISSUED"
+    }
+  ],
+  "orderItems": [
+    {
+      "id": "I1",
+      "orderId": "ORD-4101",
+      "type": "SELF",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I2",
+      "orderId": "ORD-4102",
+      "type": "GIFT",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I3",
+      "orderId": "ORD-4103",
+      "type": "GIFT",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I4",
+      "orderId": "ORD-4104",
+      "type": "GIFT",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I5",
+      "orderId": "ORD-4105",
+      "type": "SELF",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I6",
+      "orderId": "ORD-4106",
+      "type": "SELF",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I7",
+      "orderId": "ORD-4107",
+      "type": "SELF",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I8",
+      "orderId": "ORD-4108",
+      "type": "SELF",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I9",
+      "orderId": "ORD-4109",
+      "type": "SELF",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I10",
+      "orderId": "ORD-4110",
+      "type": "SELF",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I11",
+      "orderId": "ORD-4111",
+      "type": "SELF",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I12",
+      "orderId": "ORD-4112",
+      "type": "SELF",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I13",
+      "orderId": "ORD-4113",
+      "type": "GIFT",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I14",
+      "orderId": "ORD-4113",
+      "type": "GIFT",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I15",
+      "orderId": "ORD-4113",
+      "type": "GIFT",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I16",
+      "orderId": "ORD-4114",
+      "type": "SELF",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I17",
+      "orderId": "ORD-4115",
+      "type": "SELF",
+      "package": "Именная лоза"
+    },
+    {
+      "id": "I18",
+      "orderId": "ORD-4114",
+      "type": "SELF",
+      "package": "Именная лоза"
+    }
+  ],
+  "certificates": [
+    {
+      "id": "C1",
+      "code": "LZ-26-7301",
+      "orderItemId": "I1",
+      "recipientName": "Ана Соколова",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": null,
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 1
+    },
+    {
+      "id": "C2",
+      "code": "LZ-26-7302",
+      "orderItemId": "I2",
+      "recipientName": "Иля Миронов",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": "gift2@example.test",
+      "activatedAt": null,
+      "revision": 1
+    },
+    {
+      "id": "C3",
+      "code": "LZ-26-7303",
+      "orderItemId": "I3",
+      "recipientName": null,
+      "recipientNameMode": "AT_ACTIVATION",
+      "recipientEmail": "gift3@example.test",
+      "activatedAt": null,
+      "revision": 1
+    },
+    {
+      "id": "C4",
+      "code": "LZ-26-7304",
+      "orderItemId": "I4",
+      "recipientName": "Илья Миронов",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": "gift4@example.test",
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 1
+    },
+    {
+      "id": "C5",
+      "code": "LZ-26-7305",
+      "orderItemId": "I5",
+      "recipientName": "Вера Лукина",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": null,
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 1
+    },
+    {
+      "id": "C6",
+      "code": "LZ-26-7306",
+      "orderItemId": "I6",
+      "recipientName": "Вера Лукина",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": null,
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 1
+    },
+    {
+      "id": "C7",
+      "code": "LZ-26-7307",
+      "orderItemId": "I7",
+      "recipientName": "Олег Белов",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": null,
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 1
+    },
+    {
+      "id": "C8",
+      "code": "LZ-26-7308",
+      "orderItemId": "I8",
+      "recipientName": "Мария Орлова",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": null,
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 1
+    },
+    {
+      "id": "C9",
+      "code": "LZ-26-7309",
+      "orderItemId": "I9",
+      "recipientName": "Максим Ветров",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": null,
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 1
+    },
+    {
+      "id": "C10",
+      "code": "LZ-26-7310",
+      "orderItemId": "I10",
+      "recipientName": "Максим Ветров",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": null,
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 1
+    },
+    {
+      "id": "C11",
+      "code": "LZ-26-7311",
+      "orderItemId": "I11",
+      "recipientName": "Олег Белов",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": null,
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 1
+    },
+    {
+      "id": "C13",
+      "code": "LZ-26-7313",
+      "orderItemId": "I13",
+      "recipientName": "Илья Миронов",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": "gift13@example.test",
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 1
+    },
+    {
+      "id": "C14",
+      "code": "LZ-26-7314",
+      "orderItemId": "I14",
+      "recipientName": "Илья Миронов",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": "gift14@example.test",
+      "activatedAt": null,
+      "revision": 1
+    },
+    {
+      "id": "C15",
+      "code": "LZ-26-7315",
+      "orderItemId": "I15",
+      "recipientName": null,
+      "recipientNameMode": "AT_ACTIVATION",
+      "recipientEmail": "gift15@example.test",
+      "activatedAt": null,
+      "revision": 1
+    },
+    {
+      "id": "C16",
+      "code": "LZ-26-7316",
+      "orderItemId": "I16",
+      "recipientName": "Нина Волкова",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": null,
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 2
+    },
+    {
+      "id": "C17",
+      "code": "LZ-26-7317",
+      "orderItemId": "I17",
+      "recipientName": "Пётр Никитин",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": null,
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 1
+    },
+    {
+      "id": "C18",
+      "code": "LZ-26-7318",
+      "orderItemId": "I18",
+      "recipientName": "Ирина Седова",
+      "recipientNameMode": "NAMED",
+      "recipientEmail": null,
+      "activatedAt": "2026-12-02T10:00:00+03:00",
+      "revision": 1
+    }
+  ],
+  "ownerships": [
+    {
+      "id": "H1",
+      "certificateId": "C1",
+      "profileId": "U1",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "H2",
+      "certificateId": "C4",
+      "profileId": "U2",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "H3",
+      "certificateId": "C5",
+      "profileId": "U3",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "H4",
+      "certificateId": "C6",
+      "profileId": "U3",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "H5",
+      "certificateId": "C7",
+      "profileId": "U4",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "H6",
+      "certificateId": "C8",
+      "profileId": "U5",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "H7",
+      "certificateId": "C9",
+      "profileId": "U6",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "H8",
+      "certificateId": "C10",
+      "profileId": "U6",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "H9",
+      "certificateId": "C11",
+      "profileId": "U4",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "H10",
+      "certificateId": "C13",
+      "profileId": "U9",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "H11",
+      "certificateId": "C16",
+      "profileId": "U10",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": "2026-12-10T10:00:00+03:00"
+    },
+    {
+      "id": "H12",
+      "certificateId": "C16",
+      "profileId": "U7",
+      "fromAt": "2026-12-10T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "H13",
+      "certificateId": "C17",
+      "profileId": "U11",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "H14",
+      "certificateId": "C18",
+      "profileId": "U10",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    }
+  ],
+  "vines": [
+    {
+      "id": "V1",
+      "variety": "Шардоне",
+      "plot": "Юг-2",
+      "row": 3,
+      "bush": 1
+    },
+    {
+      "id": "V4",
+      "variety": "Шардоне",
+      "plot": "Юг-1",
+      "row": 3,
+      "bush": 4
+    },
+    {
+      "id": "V5",
+      "variety": "Каберне Совиньон",
+      "plot": "Юг-2",
+      "row": 3,
+      "bush": 5
+    },
+    {
+      "id": "V6",
+      "variety": "Мерло",
+      "plot": "Юг-3",
+      "row": 3,
+      "bush": 6
+    },
+    {
+      "id": "V7",
+      "variety": "Шардоне",
+      "plot": "Юг-4",
+      "row": 3,
+      "bush": 7
+    },
+    {
+      "id": "V8",
+      "variety": "Каберне Совиньон",
+      "plot": "Юг-1",
+      "row": 3,
+      "bush": 8
+    },
+    {
+      "id": "V9",
+      "variety": "Мерло",
+      "plot": "Юг-2",
+      "row": 3,
+      "bush": 9
+    },
+    {
+      "id": "V10",
+      "variety": "Шардоне",
+      "plot": "Юг-3",
+      "row": 3,
+      "bush": 10
+    },
+    {
+      "id": "V11",
+      "variety": "Каберне Совиньон",
+      "plot": "Юг-4",
+      "row": 3,
+      "bush": 11
+    },
+    {
+      "id": "V13",
+      "variety": "Шардоне",
+      "plot": "Юг-2",
+      "row": 3,
+      "bush": 13
+    },
+    {
+      "id": "V16",
+      "variety": "Шардоне",
+      "plot": "Юг-1",
+      "row": 3,
+      "bush": 16
+    },
+    {
+      "id": "V27",
+      "variety": "Мерло",
+      "plot": "Юг-4",
+      "row": 3,
+      "bush": 27
+    },
+    {
+      "id": "V17",
+      "variety": "Каберне Совиньон",
+      "plot": "Юг-2",
+      "row": 3,
+      "bush": 17
+    },
+    {
+      "id": "V18",
+      "variety": "Мерло",
+      "plot": "Юг-3",
+      "row": 3,
+      "bush": 18
+    }
+  ],
+  "vineAssignments": [
+    {
+      "id": "A1",
+      "certificateId": "C1",
+      "vineId": "V1",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "A4",
+      "certificateId": "C4",
+      "vineId": "V4",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "A5",
+      "certificateId": "C5",
+      "vineId": "V5",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "A6",
+      "certificateId": "C6",
+      "vineId": "V6",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "A7",
+      "certificateId": "C7",
+      "vineId": "V7",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "A8",
+      "certificateId": "C8",
+      "vineId": "V8",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "A9",
+      "certificateId": "C9",
+      "vineId": "V9",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "A10",
+      "certificateId": "C10",
+      "vineId": "V10",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "A11",
+      "certificateId": "C11",
+      "vineId": "V11",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "A13",
+      "certificateId": "C13",
+      "vineId": "V13",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "A16",
+      "certificateId": "C16",
+      "vineId": "V16",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "A27",
+      "certificateId": "C17",
+      "vineId": "V27",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": "2026-12-10T10:00:00+03:00"
+    },
+    {
+      "id": "A17",
+      "certificateId": "C17",
+      "vineId": "V17",
+      "fromAt": "2026-12-10T10:00:00+03:00",
+      "untilAt": null
+    },
+    {
+      "id": "A18",
+      "certificateId": "C18",
+      "vineId": "V18",
+      "fromAt": "2026-12-02T10:00:00+03:00",
+      "untilAt": null
+    }
+  ],
+  "nameplates": [
+    {
+      "id": "N4",
+      "certificateId": "C4",
+      "printedName": "Илья Миронов",
+      "manufacturedAt": "2026-12-04T10:00:00+03:00",
+      "installedAt": "2026-12-05T10:00:00+03:00"
+    },
+    {
+      "id": "N5",
+      "certificateId": "C5",
+      "printedName": "Вера Лукина",
+      "manufacturedAt": "2026-12-04T10:00:00+03:00",
+      "installedAt": null
+    },
+    {
+      "id": "N6",
+      "certificateId": "C6",
+      "printedName": "Вера Лукина",
+      "manufacturedAt": "2026-12-04T10:00:00+03:00",
+      "installedAt": "2026-12-05T10:00:00+03:00"
+    },
+    {
+      "id": "N7",
+      "certificateId": "C7",
+      "printedName": "Олег Белов",
+      "manufacturedAt": "2026-12-04T10:00:00+03:00",
+      "installedAt": "2026-12-05T10:00:00+03:00"
+    },
+    {
+      "id": "N8",
+      "certificateId": "C8",
+      "printedName": "Мария Орлова",
+      "manufacturedAt": "2026-12-04T10:00:00+03:00",
+      "installedAt": "2026-12-05T10:00:00+03:00"
+    },
+    {
+      "id": "N9",
+      "certificateId": "C9",
+      "printedName": "Максим Ветров",
+      "manufacturedAt": "2026-12-04T10:00:00+03:00",
+      "installedAt": "2026-12-05T10:00:00+03:00"
+    },
+    {
+      "id": "N10",
+      "certificateId": "C10",
+      "printedName": "Максим Ветров",
+      "manufacturedAt": "2026-12-04T10:00:00+03:00",
+      "installedAt": "2026-12-05T10:00:00+03:00"
+    },
+    {
+      "id": "N11",
+      "certificateId": "C11",
+      "printedName": "Олег Белов",
+      "manufacturedAt": "2026-12-04T10:00:00+03:00",
+      "installedAt": "2026-12-05T10:00:00+03:00"
+    },
+    {
+      "id": "N17",
+      "certificateId": "C17",
+      "printedName": "Пётр Никитин",
+      "manufacturedAt": "2026-12-11T10:00:00+03:00",
+      "installedAt": "2026-12-12T10:00:00+03:00"
+    },
+    {
+      "id": "N18",
+      "certificateId": "C18",
+      "printedName": "Ирина Седова",
+      "manufacturedAt": "2026-12-04T10:00:00+03:00",
+      "installedAt": null
+    }
+  ],
+  "photos": [
+    {
+      "id": "P1",
+      "assignmentId": "A4",
+      "stage": "VINEYARD",
+      "capturedAt": "2026-12-13T08:00:00+03:00",
+      "reviewStatus": "APPROVED",
+      "scheduledPublicationAt": null
+    },
+    {
+      "id": "P2",
+      "assignmentId": "A5",
+      "stage": "NAMEPLATE_READY",
+      "capturedAt": "2026-12-13T08:00:00+03:00",
+      "reviewStatus": "PENDING",
+      "scheduledPublicationAt": null
+    },
+    {
+      "id": "P3",
+      "assignmentId": "A6",
+      "stage": "NAMEPLATE_READY",
+      "capturedAt": "2026-12-04T08:00:00+03:00",
+      "reviewStatus": "APPROVED",
+      "scheduledPublicationAt": null
+    },
+    {
+      "id": "P4",
+      "assignmentId": "A6",
+      "stage": "VINEYARD",
+      "capturedAt": "2026-12-13T11:00:00+03:00",
+      "reviewStatus": "APPROVED",
+      "scheduledPublicationAt": "2026-12-15T07:00:00Z"
+    },
+    {
+      "id": "P5",
+      "assignmentId": "A7",
+      "stage": "VINEYARD",
+      "capturedAt": "2026-12-13T08:00:00+03:00",
+      "reviewStatus": "APPROVED",
+      "scheduledPublicationAt": null
+    },
+    {
+      "id": "P6",
+      "assignmentId": "A8",
+      "stage": "VINEYARD",
+      "capturedAt": "2026-12-13T08:00:00+03:00",
+      "reviewStatus": "APPROVED",
+      "scheduledPublicationAt": null
+    },
+    {
+      "id": "P7",
+      "assignmentId": "A9",
+      "stage": "VINEYARD",
+      "capturedAt": "2026-12-13T08:00:00+03:00",
+      "reviewStatus": "APPROVED",
+      "scheduledPublicationAt": null
+    },
+    {
+      "id": "P8",
+      "assignmentId": "A10",
+      "stage": "VINEYARD",
+      "capturedAt": "2026-12-13T08:00:00+03:00",
+      "reviewStatus": "APPROVED",
+      "scheduledPublicationAt": null
+    },
+    {
+      "id": "P9",
+      "assignmentId": "A11",
+      "stage": "VINEYARD",
+      "capturedAt": "2026-12-13T08:00:00+03:00",
+      "reviewStatus": "REJECTED",
+      "scheduledPublicationAt": null
+    },
+    {
+      "id": "P10",
+      "assignmentId": "A27",
+      "stage": "VINEYARD",
+      "capturedAt": "2026-12-08T08:00:00+03:00",
+      "reviewStatus": "APPROVED",
+      "scheduledPublicationAt": null
+    },
+    {
+      "id": "P11",
+      "assignmentId": "A17",
+      "stage": "VINEYARD",
+      "capturedAt": "2026-12-13T08:00:00+03:00",
+      "reviewStatus": "PENDING",
+      "scheduledPublicationAt": null
+    },
+    {
+      "id": "P12",
+      "assignmentId": "A18",
+      "stage": "NAMEPLATE_READY",
+      "capturedAt": "2026-12-13T08:00:00+03:00",
+      "reviewStatus": "APPROVED",
+      "scheduledPublicationAt": null
+    },
+    {
+      "id": "P13",
+      "assignmentId": "A6",
+      "stage": "INSTALLATION",
+      "capturedAt": "2026-12-13T08:00:00+03:00",
+      "reviewStatus": "APPROVED",
+      "scheduledPublicationAt": null
+    },
+    {
+      "id": "P14",
+      "assignmentId": "A16",
+      "stage": "VINEYARD",
+      "capturedAt": "2026-12-13T08:00:00+03:00",
+      "reviewStatus": "APPROVED",
+      "scheduledPublicationAt": null
+    }
+  ],
+  "deliveries": [
+    {
+      "id": "D1",
+      "photoId": "P1",
+      "recipientId": "U2",
+      "channel": "CABINET",
+      "status": "VISIBLE",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D2",
+      "photoId": "P1",
+      "recipientId": "U2",
+      "channel": "TELEGRAM",
+      "status": "SKIPPED",
+      "reason": "BOT_NOT_CONNECTED",
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D3",
+      "photoId": "P2",
+      "recipientId": "U3",
+      "channel": "CABINET",
+      "status": "NOT_PUBLISHED",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D4",
+      "photoId": "P2",
+      "recipientId": "U3",
+      "channel": "TELEGRAM",
+      "status": "PENDING",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D5",
+      "photoId": "P3",
+      "recipientId": "U3",
+      "channel": "CABINET",
+      "status": "VISIBLE",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D6",
+      "photoId": "P3",
+      "recipientId": "U3",
+      "channel": "TELEGRAM",
+      "status": "SENT",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D7",
+      "photoId": "P4",
+      "recipientId": "U3",
+      "channel": "CABINET",
+      "status": "SCHEDULED",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D8",
+      "photoId": "P4",
+      "recipientId": "U3",
+      "channel": "TELEGRAM",
+      "status": "PENDING",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D9",
+      "photoId": "P5",
+      "recipientId": "U4",
+      "channel": "CABINET",
+      "status": "VISIBLE",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D10",
+      "photoId": "P5",
+      "recipientId": "U4",
+      "channel": "TELEGRAM",
+      "status": "FAILED",
+      "reason": "TEMPORARY_ERROR",
+      "nextAttemptAt": "2026-12-14T11:30:00Z",
+      "revokedAt": null
+    },
+    {
+      "id": "D11",
+      "photoId": "P6",
+      "recipientId": "U5",
+      "channel": "CABINET",
+      "status": "REVOKED",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": "2026-12-13T15:00:00+03:00"
+    },
+    {
+      "id": "D12",
+      "photoId": "P6",
+      "recipientId": "U5",
+      "channel": "TELEGRAM",
+      "status": "SENT",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D13",
+      "photoId": "P7",
+      "recipientId": "U6",
+      "channel": "CABINET",
+      "status": "VISIBLE",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D14",
+      "photoId": "P7",
+      "recipientId": "U6",
+      "channel": "TELEGRAM",
+      "status": "SENT",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D15",
+      "photoId": "P8",
+      "recipientId": "U6",
+      "channel": "CABINET",
+      "status": "VISIBLE",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D16",
+      "photoId": "P8",
+      "recipientId": "U6",
+      "channel": "TELEGRAM",
+      "status": "FAILED",
+      "reason": "UNKNOWN",
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D17",
+      "photoId": "P9",
+      "recipientId": "U4",
+      "channel": "CABINET",
+      "status": "VISIBLE",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D18",
+      "photoId": "P9",
+      "recipientId": "U4",
+      "channel": "TELEGRAM",
+      "status": "SENT",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D19",
+      "photoId": "P10",
+      "recipientId": "U11",
+      "channel": "CABINET",
+      "status": "VISIBLE",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D20",
+      "photoId": "P10",
+      "recipientId": "U11",
+      "channel": "TELEGRAM",
+      "status": "SENT",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D21",
+      "photoId": "P11",
+      "recipientId": "U11",
+      "channel": "CABINET",
+      "status": "NOT_PUBLISHED",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D22",
+      "photoId": "P11",
+      "recipientId": "U11",
+      "channel": "TELEGRAM",
+      "status": "PENDING",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D23",
+      "photoId": "P12",
+      "recipientId": "U10",
+      "channel": "CABINET",
+      "status": "VISIBLE",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D24",
+      "photoId": "P12",
+      "recipientId": "U10",
+      "channel": "TELEGRAM",
+      "status": "SKIPPED",
+      "reason": "BOT_NOT_CONNECTED",
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D25",
+      "photoId": "P13",
+      "recipientId": "U3",
+      "channel": "CABINET",
+      "status": "VISIBLE",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D26",
+      "photoId": "P13",
+      "recipientId": "U3",
+      "channel": "TELEGRAM",
+      "status": "SENT",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D27",
+      "photoId": "P14",
+      "recipientId": "U7",
+      "channel": "CABINET",
+      "status": "VISIBLE",
+      "reason": null,
+      "nextAttemptAt": null,
+      "revokedAt": null
+    },
+    {
+      "id": "D28",
+      "photoId": "P14",
+      "recipientId": "U7",
+      "channel": "TELEGRAM",
+      "status": "UNKNOWN",
+      "reason": "PROVIDER_TIMEOUT",
+      "nextAttemptAt": null,
+      "revokedAt": null
+    }
+  ],
+  "deliveryAttempts": [
+    {
+      "id": "E1",
+      "deliveryId": "D1",
+      "attempt": 1,
+      "at": "2026-12-13T10:00:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E2",
+      "deliveryId": "D5",
+      "attempt": 1,
+      "at": "2026-12-04T10:00:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E3",
+      "deliveryId": "D6",
+      "attempt": 1,
+      "at": "2026-12-04T10:02:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E4",
+      "deliveryId": "D9",
+      "attempt": 1,
+      "at": "2026-12-13T10:00:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E5",
+      "deliveryId": "D10",
+      "attempt": 1,
+      "at": "2026-12-13T10:02:00+03:00",
+      "result": "FAILED",
+      "errorCode": "TEMPORARY_ERROR"
+    },
+    {
+      "id": "E6",
+      "deliveryId": "D11",
+      "attempt": 1,
+      "at": "2026-12-13T10:00:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E7",
+      "deliveryId": "D12",
+      "attempt": 1,
+      "at": "2026-12-13T10:02:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E8",
+      "deliveryId": "D13",
+      "attempt": 1,
+      "at": "2026-12-13T10:00:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E9",
+      "deliveryId": "D14",
+      "attempt": 1,
+      "at": "2026-12-13T10:02:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E10",
+      "deliveryId": "D15",
+      "attempt": 1,
+      "at": "2026-12-13T10:00:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E11",
+      "deliveryId": "D16",
+      "attempt": 1,
+      "at": "2026-12-13T10:02:00+03:00",
+      "result": "FAILED",
+      "errorCode": "UNKNOWN"
+    },
+    {
+      "id": "E12",
+      "deliveryId": "D17",
+      "attempt": 1,
+      "at": "2026-12-13T10:00:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E13",
+      "deliveryId": "D18",
+      "attempt": 1,
+      "at": "2026-12-13T10:02:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E14",
+      "deliveryId": "D19",
+      "attempt": 1,
+      "at": "2026-12-08T10:00:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E15",
+      "deliveryId": "D20",
+      "attempt": 1,
+      "at": "2026-12-08T10:02:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E16",
+      "deliveryId": "D23",
+      "attempt": 1,
+      "at": "2026-12-13T10:00:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E17",
+      "deliveryId": "D25",
+      "attempt": 1,
+      "at": "2026-12-13T10:00:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E18",
+      "deliveryId": "D26",
+      "attempt": 1,
+      "at": "2026-12-13T10:02:00+03:00",
+      "result": "FAILED",
+      "errorCode": "TEMPORARY_ERROR"
+    },
+    {
+      "id": "E19",
+      "deliveryId": "D26",
+      "attempt": 2,
+      "at": "2026-12-13T10:15:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E20",
+      "deliveryId": "D27",
+      "attempt": 1,
+      "at": "2026-12-13T10:00:00+03:00",
+      "result": "SUCCESS",
+      "errorCode": null
+    },
+    {
+      "id": "E21",
+      "deliveryId": "D28",
+      "attempt": 1,
+      "at": "2026-12-13T10:02:00+03:00",
+      "result": "UNKNOWN",
+      "errorCode": "PROVIDER_TIMEOUT"
+    }
+  ],
+  "knowledgeBase": [
+    {
+      "id": "KB-01",
+      "title": "Что входит в подарок",
+      "text": "Сертификат оформляют на именную виноградную лозу. После активации владелец получает фотографии своей лозы в личном кабинете.",
+      "status": "PUBLISHED",
+      "version": 1
+    },
+    {
+      "id": "KB-02",
+      "title": "Кто указывает имя",
+      "text": "В именном подарке имя указывает покупатель. Если поле оставили пустым, получатель вписывает имя при активации сертификата.",
+      "status": "PUBLISHED",
+      "version": 1
+    },
+    {
+      "id": "KB-03",
+      "title": "Права дарителя",
+      "text": "После активации покупателю видны его заказ и статус оплаты. Фотографии и контакты владельца доступны только владельцу.",
+      "status": "PUBLISHED",
+      "version": 1
+    },
+    {
+      "id": "KB-04",
+      "title": "Исправление опечатки",
+      "text": "Уточните, где ошибка — в профиле или на сертификате. Перед изменением проверьте предложенное написание. Обновление PDF занимает отдельный этап.",
+      "status": "PUBLISHED",
+      "version": 1
+    },
+    {
+      "id": "KB-05",
+      "title": "Изготовленная табличка",
+      "text": "Если табличка уже изготовлена или установлена, исправление имени нужно обсудить с менеджером. Смену владельца и отмену заказа также рассматривает менеджер.",
+      "status": "PUBLISHED",
+      "version": 1
+    },
+    {
+      "id": "KB-06",
+      "title": "Фотографии",
+      "text": "Снимки проходят проверку перед публикацией. Опубликованные фотографии доступны в разделе «Фото лозы». Для уведомлений в Telegram нужен подключённый бот.",
+      "status": "PUBLISHED",
+      "version": 1
+    },
+    {
+      "id": "KB-07",
+      "title": "Этапы съёмки",
+      "text": "Фото готовой таблички показывает её изготовление. Фотография с виноградника может подтверждать установку. Срок следующей съёмки уточняется отдельно.",
+      "status": "PUBLISHED",
+      "version": 1
+    },
+    {
+      "id": "KB-08",
+      "title": "Смена почты для входа",
+      "text": "Введите текущий пароль в защищённой форме и подтвердите новый адрес по ссылке в течение часа. До подтверждения действует прежняя почта. Адрес доставки заказа и данные подарка сохраняются.",
+      "status": "PUBLISHED",
+      "version": 2
+    },
+    {
+      "id": "KB-09",
+      "title": "Помощь менеджера",
+      "text": "Попросите подключить менеджера прямо в чате. Ответ появится в этом же диалоге.",
+      "status": "PUBLISHED",
+      "version": 1
+    },
+    {
+      "id": "KB-10",
+      "title": "Смена почты для входа",
+      "version": 1,
+      "status": "ARCHIVED",
+      "text": "Ссылка на подтверждение адреса действует 24 часа."
+    }
+  ],
+  "conversations": [
+    {
+      "id": "CHAT-51",
+      "profileId": "U6",
+      "status": "MANAGER_ACTIVE"
+    },
+    {
+      "id": "CHAT-52",
+      "profileId": "U5",
+      "status": "WAITING_FOR_MANAGER"
+    }
+  ],
+  "messages": [
+    {
+      "id": "M1",
+      "conversationId": "CHAT-51",
+      "senderId": "U6",
+      "sentAt": "2026-12-14T10:10:00+03:00",
+      "text": "По сертификату LZ-26-7310 фото в кабинете есть. В Telegram ничего. Помогите, пожалуйста."
+    },
+    {
+      "id": "M2",
+      "conversationId": "CHAT-51",
+      "senderId": "U8",
+      "sentAt": "2026-12-14T10:18:00+03:00",
+      "text": "Максим, здравствуйте! Проверю, что произошло с отправкой."
+    },
+    {
+      "id": "M3",
+      "conversationId": "CHAT-52",
+      "senderId": "U5",
+      "sentAt": "2026-12-14T11:14:00+03:00",
+      "text": "Фото пропало из кабинета. Можно поговорить с менеджером?"
+    }
+  ],
+  "tickets": [
+    {
+      "id": "R51",
+      "conversationId": "CHAT-51",
+      "priority": "URGENT",
+      "createdAt": "2026-12-14T10:11:00+03:00",
+      "status": "IN_PROGRESS",
+      "assignedTo": "U8",
+      "summary": "Сбой отправки фото в Telegram",
+      "facts": [
+        "D16: причина не установлена"
+      ],
+      "openQuestion": "Уточнить причину и возможность повтора."
+    },
+    {
+      "id": "R52",
+      "conversationId": "CHAT-52",
+      "priority": "URGENT",
+      "createdAt": "2026-12-14T11:15:00+03:00",
+      "status": "OPEN",
+      "assignedTo": null,
+      "summary": "Фото исчезло из кабинета",
+      "facts": [
+        "D11: публикация отозвана"
+      ],
+      "openQuestion": "Уточнить причину отзыва."
+    }
+  ]
+}

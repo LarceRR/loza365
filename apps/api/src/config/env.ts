@@ -9,17 +9,30 @@ const developmentCookieSecret =
   'loza365-development-cookie-secret-do-not-use-in-production';
 
 const environmentSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   DATABASE_URL: z
     .string()
     .url()
-    .default('postgresql://loza365:loza365@localhost:5433/loza365?schema=public'),
+    .default(
+      'postgresql://loza365:loza365@localhost:5433/loza365?schema=public',
+    ),
   COOKIE_SECRET: z.string().min(32).optional(),
   WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
+  OPENROUTER_API_KEY: z.string().min(1).optional(),
+  OPENROUTER_MODEL: z.string().min(1).default('openai/gpt-4o-mini'),
+  DEMO_PASSWORD: z.string().min(8).default('loza365-demo-password'),
+  FIXED_NOW: z
+    .string()
+    .datetime({ offset: true })
+    .default('2026-12-14T12:00:00+03:00'),
 });
 
-export function validateEnvironment(environment: NodeJS.ProcessEnv = process.env) {
+export function validateEnvironment(
+  environment: NodeJS.ProcessEnv = process.env,
+) {
   const parsed = environmentSchema.parse(environment);
 
   if (parsed.NODE_ENV === 'production' && !parsed.COOKIE_SECRET) {

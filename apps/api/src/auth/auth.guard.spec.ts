@@ -1,9 +1,6 @@
-import {
-  ExecutionContext,
-  ForbiddenException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host.js';
 import { describe, expect, it, vi } from 'vitest';
 import { validateEnvironment } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -21,9 +18,7 @@ describe('SessionGuard', () => {
       session: { findFirst },
     } as unknown as PrismaService;
     const guard = new SessionGuard(prisma, environment);
-    const context = {
-      switchToHttp: () => ({ getRequest: () => ({ headers: {} }) }),
-    } as ExecutionContext;
+    const context = new ExecutionContextHost([{ headers: {} }]);
 
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
       UnauthorizedException,
@@ -37,13 +32,13 @@ describe('SessionGuard', () => {
       session: { findFirst },
     } as unknown as PrismaService;
     const guard = new SessionGuard(prisma, environment);
-    const context = {
-      switchToHttp: () => ({
-        getRequest: () => ({
-          headers: { cookie: 'sid=00000000-0000-4000-8000-000000000001.forged' },
-        }),
-      }),
-    } as ExecutionContext;
+    const context = new ExecutionContextHost([
+      {
+        headers: {
+          cookie: 'sid=00000000-0000-4000-8000-000000000001.forged',
+        },
+      },
+    ]);
 
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
       UnauthorizedException,
@@ -57,13 +52,11 @@ describe('RolesGuard', () => {
     const handler = () => undefined;
     Reflect.defineMetadata(ROLES_KEY, ['MANAGER'], handler);
     const guard = new RolesGuard(new Reflector());
-    const context = {
-      getHandler: () => handler,
-      getClass: () => class {},
-      switchToHttp: () => ({
-        getRequest: () => ({ user: { role: 'CUSTOMER' } }),
-      }),
-    } as ExecutionContext;
+    const context = new ExecutionContextHost(
+      [{ user: { role: 'CLIENT' as const } }],
+      class {},
+      handler,
+    );
 
     expect(() => guard.canActivate(context)).toThrow(ForbiddenException);
   });

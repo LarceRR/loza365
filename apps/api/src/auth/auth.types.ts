@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 
-export type UserRole = 'CUSTOMER' | 'MANAGER';
+export type UserRole = 'CLIENT' | 'MANAGER';
 
 export interface AuthenticatedUser {
   profileId: string;

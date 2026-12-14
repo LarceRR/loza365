@@ -18,7 +18,15 @@ import { AuthService } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
 import { SESSION_COOKIE, SessionGuard } from './session.guard.js';
 
-const fakeLoginSchema = z.object({ profileId: z.string().uuid() }).strict();
+const fakeLoginSchema = z
+  .object({
+    profileId: z
+      .string()
+      .min(1)
+      .max(40)
+      .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/),
+  })
+  .strict();
 
 @Controller('auth')
 export class AuthController {

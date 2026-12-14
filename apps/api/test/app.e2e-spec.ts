@@ -1,9 +1,4 @@
-import {
-  Controller,
-  Get,
-  INestApplication,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, INestApplication, UseGuards } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
@@ -27,6 +22,7 @@ class ManagerGuardTestController {
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
   let createdSessionIds: string[];
+  let createdProfileIds: string[];
 
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -37,20 +33,23 @@ describe('AppController (e2e)', () => {
     app = moduleFixture.createNestApplication();
     await app.init();
     createdSessionIds = [];
+    createdProfileIds = ['TEST-E2E-CLIENT', 'TEST-E2E-MANAGER'];
 
     const prisma = app.get(PrismaService);
     await prisma.profile.createMany({
       data: [
         {
-          id: '00000000-0000-4000-8000-000000000001',
+          id: createdProfileIds[0],
           fullName: 'Анна Демонстрационная',
-          email: 'anna@example.test',
-          role: 'CUSTOMER',
+          loginEmail: 'test-client@example.test',
+          passwordHash: 'test-hash',
+          role: 'CLIENT',
         },
         {
-          id: '00000000-0000-4000-8000-000000000002',
+          id: createdProfileIds[1],
           fullName: 'Менеджер Демонстрационный',
-          email: 'manager@example.test',
+          loginEmail: 'test-manager@example.test',
+          passwordHash: 'test-hash',
           role: 'MANAGER',
         },
       ],
@@ -66,13 +65,11 @@ describe('AppController (e2e)', () => {
   });
 
   it('requires a signed-in session and enforces manager roles', async () => {
-    await request(app.getHttpServer())
-      .get('/__test/manager')
-      .expect(401);
+    await request(app.getHttpServer()).get('/__test/manager').expect(401);
 
     const customerLogin = await request(app.getHttpServer())
       .post('/auth/fake-login')
-      .send({ profileId: '00000000-0000-4000-8000-000000000001' })
+      .send({ profileId: createdProfileIds[0] })
       .expect(201);
     const customerCookie = customerLogin.headers['set-cookie'][0].split(';')[0];
     createdSessionIds.push(customerCookie.slice(4).split('.')[0]);
@@ -84,7 +81,7 @@ describe('AppController (e2e)', () => {
 
     const managerLogin = await request(app.getHttpServer())
       .post('/auth/fake-login')
-      .send({ profileId: '00000000-0000-4000-8000-000000000002' })
+      .send({ profileId: createdProfileIds[1] })
       .expect(201);
     const managerCookie = managerLogin.headers['set-cookie'][0].split(';')[0];
     createdSessionIds.push(managerCookie.slice(4).split('.')[0]);
@@ -100,6 +97,11 @@ describe('AppController (e2e)', () => {
     if (createdSessionIds.length > 0) {
       await app.get(PrismaService).session.deleteMany({
         where: { id: { in: createdSessionIds } },
+      });
+    }
+    if (createdProfileIds.length > 0) {
+      await app.get(PrismaService).profile.deleteMany({
+        where: { id: { in: createdProfileIds } },
       });
     }
     await app.close();

@@ -8,27 +8,119 @@ datasource db {
 }
 
 enum ProfileRole {
-  CUSTOMER
+  CLIENT
   MANAGER
 }
 
+enum PaymentStatus {
+  PAID
+  PENDING
+}
+
+enum OrderStatus {
+  COMPLETED
+  ISSUED
+  AWAITING_PAYMENT
+}
+
+enum OrderItemType {
+  SELF
+  GIFT
+}
+
+enum RecipientNameMode {
+  NAMED
+  AT_ACTIVATION
+}
+
+enum PhotoStage {
+  VINEYARD
+  NAMEPLATE_READY
+  INSTALLATION
+}
+
+enum PhotoReviewStatus {
+  APPROVED
+  PENDING
+  REJECTED
+}
+
+enum DeliveryChannel {
+  CABINET
+  TELEGRAM
+}
+
+enum DeliveryStatus {
+  VISIBLE
+  NOT_PUBLISHED
+  PENDING
+  SCHEDULED
+  SENT
+  SKIPPED
+  FAILED
+  REVOKED
+  UNKNOWN
+}
+
+enum DeliveryAttemptResult {
+  SUCCESS
+  FAILED
+  UNKNOWN
+}
+
+enum KnowledgeStatus {
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ConversationStatus {
+  AI_ACTIVE
+  WAITING_FOR_MANAGER
+  MANAGER_ACTIVE
+  CLOSED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  MANAGER
+  SYSTEM
+}
+
+enum TicketPriority {
+  NORMAL
+  URGENT
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
 model Profile {
-  id           String        @id @default(uuid()) @db.Uuid
-  role         ProfileRole   @default(CUSTOMER)
-  fullName     String        @map("full_name") @db.VarChar(100)
-  email        String        @unique @db.VarChar(255)
-  passwordHash String?       @map("password_hash")
-  version      Int           @default(1)
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
-  sessions     Session[]
+  id                    String               @id @db.VarChar(40)
+  role                  ProfileRole
+  fullName              String               @map("full_name") @db.VarChar(200)
+  loginEmail            String               @unique @map("login_email") @db.VarChar(255)
+  passwordHash          String               @map("password_hash")
+  revision              Int                  @default(1)
+  sessions              Session[]
+  telegramConnections   TelegramConnection[]
+  orders                Order[]              @relation("OrderBuyer")
+  ownerships            Ownership[]
+  deliveries            Delivery[]           @relation("DeliveryRecipient")
+  conversations         Conversation[]       @relation("ConversationProfile")
+  assignedConversations Conversation[]       @relation("ConversationManager")
+  messages              Message[]            @relation("MessageSender")
+  assignedTickets       Ticket[]             @relation("TicketAssignee")
 
   @@map("profiles")
 }
 
 model Session {
   id        String   @id @default(uuid()) @db.Uuid
-  profileId String   @map("profile_id") @db.Uuid
+  profileId String   @map("profile_id") @db.VarChar(40)
   expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -36,4 +128,215 @@ model Session {
   @@index([profileId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+model TelegramConnection {
+  id             String    @id @db.VarChar(40)
+  profileId      String    @map("profile_id") @db.VarChar(40)
+  connectedAt    DateTime  @map("connected_at") @db.Timestamptz(3)
+  disconnectedAt DateTime? @map("disconnected_at") @db.Timestamptz(3)
+  profile        Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+  @@map("telegram_connections")
+}
+
+model Order {
+  id            String        @id @db.VarChar(40)
+  buyerId       String        @map("buyer_id") @db.VarChar(40)
+  createdAt     DateTime      @map("created_at") @db.Timestamptz(3)
+  paymentStatus PaymentStatus @map("payment_status")
+  deliveryEmail String        @map("delivery_email") @db.VarChar(255)
+  status        OrderStatus
+  buyer         Profile       @relation("OrderBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  items         OrderItem[]
+
+  @@index([buyerId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String        @id @db.VarChar(40)
+  orderId     String        @map("order_id") @db.VarChar(40)
+  type        OrderItemType
+  packageName String        @map("package") @db.VarChar(200)
+  order       Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  certificate Certificate?
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model Certificate {
+  id                String            @id @db.VarChar(40)
+  code              String            @unique @db.VarChar(50)
+  orderItemId       String            @unique @map("order_item_id") @db.VarChar(40)
+  recipientName     String?           @map("recipient_name") @db.VarChar(200)
+  recipientNameMode RecipientNameMode @map("recipient_name_mode")
+  recipientEmail    String?           @map("recipient_email") @db.VarChar(255)
+  activatedAt       DateTime?         @map("activated_at") @db.Timestamptz(3)
+  revision          Int               @default(1)
+  orderItem         OrderItem         @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  ownerships        Ownership[]
+  vineAssignments   VineAssignment[]
+  nameplate         Nameplate?
+
+  @@map("certificates")
+}
+
+model Ownership {
+  id            String      @id @db.VarChar(40)
+  certificateId String      @map("certificate_id") @db.VarChar(40)
+  profileId     String      @map("profile_id") @db.VarChar(40)
+  fromAt        DateTime    @map("from_at") @db.Timestamptz(3)
+  untilAt       DateTime?   @map("until_at") @db.Timestamptz(3)
+  certificate   Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+  profile       Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([certificateId])
+  @@index([profileId])
+  @@map("ownerships")
+}
+
+model Vine {
+  id          String           @id @db.VarChar(40)
+  variety     String           @db.VarChar(100)
+  plot        String           @db.VarChar(100)
+  row         Int
+  bush        Int
+  assignments VineAssignment[]
+
+  @@map("vines")
+}
+
+model VineAssignment {
+  id            String      @id @db.VarChar(40)
+  certificateId String      @map("certificate_id") @db.VarChar(40)
+  vineId        String      @map("vine_id") @db.VarChar(40)
+  fromAt        DateTime    @map("from_at") @db.Timestamptz(3)
+  untilAt       DateTime?   @map("until_at") @db.Timestamptz(3)
+  certificate   Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+  vine          Vine        @relation(fields: [vineId], references: [id], onDelete: Restrict)
+  photos        Photo[]
+
+  @@index([certificateId])
+  @@index([vineId])
+  @@map("vine_assignments")
+}
+
+model Nameplate {
+  id             String      @id @db.VarChar(40)
+  certificateId  String      @unique @map("certificate_id") @db.VarChar(40)
+  printedName    String      @map("printed_name") @db.VarChar(200)
+  manufacturedAt DateTime?   @map("manufactured_at") @db.Timestamptz(3)
+  installedAt    DateTime?   @map("installed_at") @db.Timestamptz(3)
+  certificate    Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+
+  @@map("nameplates")
+}
+
+model Photo {
+  id                     String            @id @db.VarChar(40)
+  assignmentId           String            @map("assignment_id") @db.VarChar(40)
+  stage                  PhotoStage
+  capturedAt             DateTime          @map("captured_at") @db.Timestamptz(3)
+  reviewStatus           PhotoReviewStatus @map("review_status")
+  scheduledPublicationAt DateTime?         @map("scheduled_publication_at") @db.Timestamptz(3)
+  assignment             VineAssignment    @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  deliveries             Delivery[]
+
+  @@index([assignmentId])
+  @@map("photos")
+}
+
+model Delivery {
+  id            String            @id @db.VarChar(40)
+  photoId       String            @map("photo_id") @db.VarChar(40)
+  recipientId   String            @map("recipient_id") @db.VarChar(40)
+  channel       DeliveryChannel
+  status        DeliveryStatus
+  reason        String?           @db.VarChar(100)
+  nextAttemptAt DateTime?         @map("next_attempt_at") @db.Timestamptz(3)
+  revokedAt     DateTime?         @map("revoked_at") @db.Timestamptz(3)
+  photo         Photo             @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  recipient     Profile           @relation("DeliveryRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  attempts      DeliveryAttempt[]
+
+  @@index([photoId, channel])
+  @@index([recipientId])
+  @@map("deliveries")
+}
+
+model DeliveryAttempt {
+  id         String                @id @db.VarChar(40)
+  deliveryId String                @map("delivery_id") @db.VarChar(40)
+  attempt    Int
+  at         DateTime              @db.Timestamptz(3)
+  result     DeliveryAttemptResult
+  errorCode  String?               @map("error_code") @db.VarChar(100)
+  delivery   Delivery              @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryId])
+  @@map("delivery_attempts")
+}
+
+model KnowledgeBase {
+  id      String          @id @db.VarChar(40)
+  title   String          @db.VarChar(200)
+  text    String
+  status  KnowledgeStatus
+  version Int             @default(1)
+
+  @@map("knowledge_base")
+}
+
+model Conversation {
+  id                String             @id @db.VarChar(40)
+  profileId         String             @map("profile_id") @db.VarChar(40)
+  status            ConversationStatus
+  assignedManagerId String?            @map("assigned_manager_id") @db.VarChar(40)
+  profile           Profile            @relation("ConversationProfile", fields: [profileId], references: [id], onDelete: Cascade)
+  assignedManager   Profile?           @relation("ConversationManager", fields: [assignedManagerId], references: [id], onDelete: SetNull)
+  messages          Message[]
+  tickets           Ticket[]
+
+  @@index([profileId])
+  @@index([assignedManagerId])
+  @@map("conversations")
+}
+
+model Message {
+  id             String       @id @db.VarChar(40)
+  conversationId String       @map("conversation_id") @db.VarChar(40)
+  senderId       String?      @map("sender_id") @db.VarChar(40)
+  role           MessageRole
+  sentAt         DateTime     @map("sent_at") @db.Timestamptz(3)
+  text           String
+  meta           Json?
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         Profile?     @relation("MessageSender", fields: [senderId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, sentAt])
+  @@map("messages")
+}
+
+model Ticket {
+  id             String         @id @db.VarChar(40)
+  number         Int            @unique @default(autoincrement())
+  conversationId String         @map("conversation_id") @db.VarChar(40)
+  priority       TicketPriority
+  createdAt      DateTime       @map("created_at") @db.Timestamptz(3)
+  status         TicketStatus
+  assignedTo     String?        @map("assigned_to") @db.VarChar(40)
+  summary        String         @db.VarChar(500)
+  facts          Json
+  openQuestion   String         @map("open_question") @db.VarChar(500)
+  dedupKey       String         @map("dedup_key") @db.VarChar(64)
+  conversation   Conversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  assignee       Profile?       @relation("TicketAssignee", fields: [assignedTo], references: [id], onDelete: SetNull)
+
+  @@index([conversationId])
+  @@index([assignedTo])
+  @@index([dedupKey])
+  @@map("tickets")
 }

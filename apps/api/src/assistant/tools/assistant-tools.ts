@@ -1,0 +1,145 @@
+import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
+import { CertificatesService } from '../../certificates/certificates.service.js';
+import { KnowledgeService } from '../../knowledge/knowledge.service.js';
+import { OrdersService } from '../../orders/orders.service.js';
+import { defineAssistantTool } from '../assistant.types.js';
+import type { AssistantTool } from '../assistant.types.js';
+
+const searchKnowledgeSchema = z
+  .object({ query: z.string().min(1).max(300) })
+  .strict();
+const listCertificatesSchema = z
+  .object({
+    nameQuery: z.string().max(100).optional(),
+    role: z.enum(['buyer', 'owner']).optional(),
+    activated: z.boolean().optional(),
+  })
+  .strict();
+const orderStatusSchema = z
+  .object({
+    orderNumber: z.string().min(1).max(40).optional(),
+    certificateNumber: z.string().min(1).max(50).optional(),
+  })
+  .strict()
+  .refine(
+    ({ orderNumber, certificateNumber }) =>
+      Boolean(orderNumber) !== Boolean(certificateNumber),
+  );
+const certificateSchema = z
+  .object({ certificateNumber: z.string().min(1).max(50) })
+  .strict();
+
+@Injectable()
+export class AssistantTools {
+  constructor(
+    private readonly knowledge: KnowledgeService,
+    private readonly certificates: CertificatesService,
+    private readonly orders: OrdersService,
+  ) {}
+
+  all(): AssistantTool[] {
+    return [
+      defineAssistantTool({
+        name: 'search_knowledge',
+        description:
+          'Search published help articles for general service questions.',
+        schema: searchKnowledgeSchema,
+        execute: async (_context, { query }) => {
+          const articles = await this.knowledge.search(query);
+          return {
+            data: articles,
+            sources: articles.map((article) => ({
+              type: 'kb' as const,
+              ref: article.id,
+              title: article.title,
+            })),
+          };
+        },
+      }),
+      defineAssistantTool({
+        name: 'list_my_certificates',
+        description: 'List certificates accessible to the signed-in customer.',
+        schema: listCertificatesSchema,
+        execute: async (context, filters) => {
+          const records = await this.certificates.listForProfile({
+            profileId: context.profileId,
+            role: 'CLIENT',
+          });
+          const query = filters.nameQuery?.toLocaleLowerCase('ru-RU');
+          const filtered = records.filter((record) => {
+            if (filters.role === 'buyer' && record.role !== 'BUYER')
+              return false;
+            if (filters.role === 'owner' && record.role !== 'OWNER')
+              return false;
+            if (
+              filters.activated !== undefined &&
+              record.activated !== filters.activated
+            ) {
+              return false;
+            }
+            return (
+              !query ||
+              record.label.name?.toLocaleLowerCase('ru-RU').includes(query)
+            );
+          });
+          return {
+            data: filtered,
+            sources: filtered.map((record) => ({
+              type: 'db' as const,
+              ref: record.code,
+              title: `Сертификат ${record.code}`,
+            })),
+          };
+        },
+      }),
+      defineAssistantTool({
+        name: 'get_order_status',
+        description:
+          'Read an order status by order number or certificate number.',
+        schema: orderStatusSchema,
+        execute: async (context, lookup) => {
+          const result = await this.orders.getStatus(
+            { profileId: context.profileId, role: 'CLIENT' },
+            lookup,
+          );
+          const sources =
+            'orderId' in result
+              ? [
+                  {
+                    type: 'db' as const,
+                    ref: result.orderId,
+                    title: `Заказ ${result.orderId}`,
+                  },
+                ]
+              : [];
+          return { data: result, sources };
+        },
+      }),
+      defineAssistantTool({
+        name: 'get_certificate',
+        description: 'Read a certificate accessible to the signed-in customer.',
+        schema: certificateSchema,
+        execute: async (context, { certificateNumber }) => {
+          const result = await this.certificates.getByCode(
+            { profileId: context.profileId, role: 'CLIENT' },
+            certificateNumber,
+          );
+          return {
+            data: result,
+            sources:
+              typeof result.code === 'string'
+                ? [
+                    {
+                      type: 'db' as const,
+                      ref: result.code,
+                      title: `Сертификат ${result.code}`,
+                    },
+                  ]
+                : [],
+          };
+        },
+      }),
+    ];
+  }
+}

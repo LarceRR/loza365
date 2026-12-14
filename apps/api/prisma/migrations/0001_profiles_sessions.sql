@@ -1,7 +1,5 @@
--- CreateEnum
 CREATE TYPE "ProfileRole" AS ENUM ('CUSTOMER', 'MANAGER');
 
--- CreateTable
 CREATE TABLE "profiles" (
     "id" UUID NOT NULL,
     "role" "ProfileRole" NOT NULL DEFAULT 'CUSTOMER',
@@ -15,7 +13,6 @@ CREATE TABLE "profiles" (
     CONSTRAINT "profiles_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
 CREATE TABLE "sessions" (
     "id" UUID NOT NULL,
     "profile_id" UUID NOT NULL,
@@ -25,14 +22,10 @@ CREATE TABLE "sessions" (
     CONSTRAINT "sessions_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
 CREATE UNIQUE INDEX "profiles_email_key" ON "profiles"("email");
-
--- CreateIndex
 CREATE INDEX "sessions_profile_id_idx" ON "sessions"("profile_id");
-
--- CreateIndex
 CREATE INDEX "sessions_expires_at_idx" ON "sessions"("expires_at");
 
--- AddForeignKey
-ALTER TABLE "sessions" ADD CONSTRAINT "sessions_profile_id_fkey" FOREIGN KEY ("profile_id") REFERENCES "profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "sessions" ADD CONSTRAINT "sessions_profile_id_fkey"
+    FOREIGN KEY ("profile_id") REFERENCES "profiles"("id")
+    ON DELETE CASCADE ON UPDATE CASCADE;

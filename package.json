@@ -1,21 +1,22 @@
 {
   "name": "loza365",
   "private": true,
-  "workspaces": [
-    "apps/api",
-    "apps/web"
-  ],
+  "packageManager": "pnpm@12.3.4",
   "scripts": {
-    "dev:api": "npm run start:dev --workspace=@loza365/api",
-    "dev:web": "npm run dev --workspace=@loza365/web",
-    "build:api": "npm run build --workspace=@loza365/api",
-    "build:web": "npm run build --workspace=@loza365/web",
-    "lint:api": "npm run lint --workspace=@loza365/api",
-    "lint:web": "npm run lint --workspace=@loza365/web",
-    "test:api": "npm run test --workspace=@loza365/api",
+    "dev": "pnpm --parallel --filter @loza365/api --filter @loza365/web run dev",
+    "dev:api": "pnpm --filter @loza365/api start:dev",
+    "dev:web": "pnpm --filter @loza365/web dev",
+    "build:api": "pnpm --filter @loza365/api build",
+    "build:web": "pnpm --filter @loza365/web build",
+    "lint:api": "pnpm --filter @loza365/api lint",
+    "lint:web": "pnpm --filter @loza365/web lint",
+    "test": "pnpm --filter @loza365/api test",
+    "test:api": "pnpm --filter @loza365/api test",
+    "test:e2e": "pnpm --filter @loza365/api test:e2e",
+    "security:check": "node apps/api/scripts/security-check.mjs",
     "db:up": "docker compose up -d postgres",
-    "db:migrate": "npm run prisma:migrate --workspace=@loza365/api",
-    "db:seed": "npm run prisma:seed --workspace=@loza365/api",
-    "db:reset": "npm run prisma:reset --workspace=@loza365/api"
+    "db:migrate": "pnpm --filter @loza365/api migrate",
+    "db:seed": "pnpm --filter @loza365/api seed",
+    "db:reset": "pnpm --filter @loza365/api reset:db"
   }
 }

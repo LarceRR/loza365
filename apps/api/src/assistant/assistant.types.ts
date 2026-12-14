@@ -1,0 +1,72 @@
+import type { z } from 'zod';
+
+export type ChatRole = 'system' | 'user' | 'assistant' | 'tool';
+
+export interface ChatMessage {
+  role: ChatRole;
+  content: string;
+  toolCallId?: string;
+  toolCalls?: {
+    id: string;
+    name: string;
+    arguments: string;
+  }[];
+}
+
+export interface AssistantToolContext {
+  profileId: string;
+  conversationId: string;
+}
+
+export interface AssistantSource {
+  type: 'kb' | 'db';
+  ref: string;
+  title: string;
+}
+
+export interface ToolResult {
+  data: unknown;
+  sources?: AssistantSource[];
+}
+
+export interface AssistantTool<TSchema extends z.ZodType = z.ZodType> {
+  name: string;
+  description: string;
+  schema: TSchema;
+  execute(context: AssistantToolContext, args: unknown): Promise<ToolResult>;
+}
+
+export function defineAssistantTool<TSchema extends z.ZodType>(tool: {
+  name: string;
+  description: string;
+  schema: TSchema;
+  execute(
+    context: AssistantToolContext,
+    args: z.infer<TSchema>,
+  ): Promise<ToolResult>;
+}): AssistantTool {
+  return {
+    ...tool,
+    async execute(context, rawArgs) {
+      const parsed = tool.schema.safeParse(rawArgs);
+      if (!parsed.success) throw new Error('Invalid tool arguments');
+      return tool.execute(context, parsed.data);
+    },
+  };
+}
+
+export interface LlmProvider {
+  chat(input: {
+    messages: ChatMessage[];
+    tools: {
+      name: string;
+      description: string;
+      parameters: Record<string, unknown>;
+    }[];
+  }): Promise<{
+    content: string | null;
+    toolCalls: NonNullable<ChatMessage['toolCalls']>;
+  }>;
+}
+
+export const LLM_PROVIDER = Symbol('LLM_PROVIDER');

@@ -6,7 +6,7 @@ import styles from "./page.module.css";
 type TestProfile = {
   id: string;
   fullName: string;
-  role: "CUSTOMER" | "MANAGER";
+  role: "CLIENT" | "MANAGER";
 };
 
 type CurrentUser = Omit<TestProfile, "id"> & { profileId: string };
@@ -28,7 +28,8 @@ export default function LoginPage() {
         const response = await fetch(`${apiUrl}/auth/test-profiles`, {
           credentials: "include",
         });
-        if (!response.ok) throw new Error("Не удалось загрузить тестовые профили.");
+        if (!response.ok)
+          throw new Error("Не удалось загрузить тестовые профили.");
         const result = (await response.json()) as TestProfile[];
         if (active) setProfiles(result);
       } catch {
@@ -80,7 +81,9 @@ export default function LoginPage() {
       if (!response.ok) throw new Error("Не удалось завершить сеанс.");
       setError("");
     } catch {
-      setError("Не удалось завершить сеанс. Обновите страницу и попробуйте ещё раз.");
+      setError(
+        "Не удалось завершить сеанс. Обновите страницу и попробуйте ещё раз.",
+      );
     } finally {
       setUser(null);
     }
@@ -97,9 +100,7 @@ export default function LoginPage() {
         </div>
 
         <p className={styles.eyebrow}>КАБИНЕТ ПОДДЕРЖКИ</p>
-        <h1 id="login-title">
-          {user ? "Вы вошли" : "Добро пожаловать"}
-        </h1>
+        <h1 id="login-title">{user ? "Вы вошли" : "Добро пожаловать"}</h1>
         <p className={styles.description}>
           {user
             ? "Выберите тестовый профиль, чтобы проверить сценарии поддержки."
@@ -115,6 +116,9 @@ export default function LoginPage() {
             <button className={styles.signOut} onClick={() => void signOut()}>
               Выйти
             </button>
+            <a className={styles.signOut} href="/chat">
+              Открыть чат
+            </a>
           </div>
         )}
 
