@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { ConversationsRepository } from './conversations.repository.js';
 import { ConversationsService } from './conversations.service.js';
+import { ConversationsGateway } from './conversations.gateway.js';
 
 describe('ConversationsService', () => {
   const profile = {
@@ -26,6 +27,7 @@ describe('ConversationsService', () => {
       providers: [
         ConversationsService,
         { provide: ConversationsRepository, useValue: repository },
+        { provide: ConversationsGateway, useValue: { publishMessage: vi.fn(), publishTask: vi.fn() } },
       ],
     }).compile();
 
@@ -65,6 +67,7 @@ describe('ConversationsService', () => {
       providers: [
         ConversationsService,
         { provide: ConversationsRepository, useValue: repository },
+        { provide: ConversationsGateway, useValue: { publishMessage: vi.fn(), publishTask: vi.fn() } },
       ],
     }).compile();
 
