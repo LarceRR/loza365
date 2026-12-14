@@ -1,0 +1,17 @@
+{
+  "name": "loza365",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:api": "npm run start:dev --workspace=@loza365/api",
+    "dev:web": "npm run dev --workspace=@loza365/web",
+    "build:api": "npm run build --workspace=@loza365/api",
+    "build:web": "npm run build --workspace=@loza365/web",
+    "lint:api": "npm run lint --workspace=@loza365/api",
+    "lint:web": "npm run lint --workspace=@loza365/web",
+    "test:api": "npm run test --workspace=@loza365/api"
+  }
+}
