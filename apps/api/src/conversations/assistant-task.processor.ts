@@ -47,6 +47,7 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
 
       const history = await this.conversations.getAssistantHistory(
         task.conversationId,
+        task.messageId,
       );
       const reply = await this.assistant.respond(
         {

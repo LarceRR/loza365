@@ -191,9 +191,21 @@ export default function ChatPage() {
         if (!active) return;
 
         let changed = false;
+        const updatesById = new Map(
+          updates.filter((task): task is AssistantTask => task !== null)
+            .map((task) => [task.id, task]),
+        );
         const next = messagesRef.current.map((message) => {
-          const updated = updates.find((task) => task?.id === message.assistantTask?.id);
+          const currentTask = message.assistantTask;
+          const updated = currentTask ? updatesById.get(currentTask.id) : undefined;
           if (!updated) return message;
+          const same =
+            currentTask.status === updated.status &&
+            currentTask.attempts === updated.attempts &&
+            currentTask.maxAttempts === updated.maxAttempts &&
+            currentTask.availableAt === updated.availableAt &&
+            currentTask.lastErrorCode === updated.lastErrorCode;
+          if (same) return message;
           changed = true;
           return { ...message, assistantTask: updated };
         });

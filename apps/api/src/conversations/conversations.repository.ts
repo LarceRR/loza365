@@ -200,9 +200,25 @@ export class ConversationsRepository {
     });
   }
 
-  async getAssistantHistory(conversationId: string) {
+  async getAssistantHistory(conversationId: string, throughMessageId: string) {
+    const currentMessage = await this.prisma.message.findFirst({
+      where: { id: throughMessageId, conversationId },
+      select: { id: true, sentAt: true },
+    });
+    if (!currentMessage) throw new ConflictException('Queued message no longer exists');
+
     const messages = await this.prisma.message.findMany({
-      where: { conversationId, role: { not: 'SYSTEM' } },
+      where: {
+        conversationId,
+        role: { not: 'SYSTEM' },
+        OR: [
+          { sentAt: { lt: currentMessage.sentAt } },
+          {
+            sentAt: currentMessage.sentAt,
+            id: { lte: currentMessage.id },
+          },
+        ],
+      },
       orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
       take: 100,
       select: { role: true, text: true },
@@ -225,6 +241,12 @@ export class ConversationsRepository {
       '      AND task."available_at" <= CURRENT_TIMESTAMP)',
       '    OR (task."status" = \'PROCESSING\'::"AssistantTaskStatus"',
       '      AND task."locked_at" < CURRENT_TIMESTAMP - INTERVAL \'90 seconds\')',
+      '  )',
+      '  AND NOT EXISTS (',
+      '    SELECT 1 FROM "assistant_tasks" AS active',
+      '    WHERE active."conversation_id" = task."conversation_id"',
+      '      AND active."status" = \'PROCESSING\'::"AssistantTaskStatus"',
+      '      AND active."id" <> task."id"',
       '  )',
       '  ORDER BY task."created_at" ASC',
       '  FOR UPDATE SKIP LOCKED',
