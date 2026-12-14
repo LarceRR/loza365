@@ -109,6 +109,8 @@ describe('AssistantOrchestrator', () => {
         { role: 'USER', text: 'Измените ФИО на Пётр Петров' },
       ]);
 
+    expect(response.text).toContain('Данные ещё не изменены');
+    expect(response.text).not.toContain('Изменение выполнено');
     expect(response.confirmationCard).toEqual({
       actionId: '00000000-0000-4000-8000-000000000001',
       status: 'PENDING',
