@@ -7,6 +7,27 @@ CREATE TYPE "AssistantTaskStatus" AS ENUM (
 );
 
 ALTER TABLE "messages"
+  ADD COLUMN "sequence" BIGSERIAL;
+
+WITH ordered_messages AS (
+  SELECT "id", ROW_NUMBER() OVER (ORDER BY "sent_at" ASC, "id" ASC) AS "position"
+  FROM "messages"
+)
+UPDATE "messages" AS message
+SET "sequence" = ordered_messages."position"
+FROM ordered_messages
+WHERE message."id" = ordered_messages."id";
+
+SELECT setval(
+  pg_get_serial_sequence('messages', 'sequence'),
+  COALESCE((SELECT MAX("sequence") FROM "messages"), 1),
+  EXISTS(SELECT 1 FROM "messages")
+);
+
+CREATE UNIQUE INDEX "messages_sequence_key"
+  ON "messages"("sequence");
+
+ALTER TABLE "messages"
   ADD COLUMN "client_message_id" UUID;
 
 CREATE UNIQUE INDEX "messages_client_message_id_key"

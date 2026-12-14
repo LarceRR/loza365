@@ -348,6 +348,7 @@ model Conversation {
 
 model Message {
   id             String       @id @db.VarChar(40)
+  sequence       BigInt       @unique @default(autoincrement()) @map("sequence")
   conversationId String       @map("conversation_id") @db.VarChar(40)
   senderId       String?      @map("sender_id") @db.VarChar(40)
   role           MessageRole

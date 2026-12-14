@@ -27,6 +27,7 @@ type ConfirmationCard = {
 };
 type ChatMessage = {
   id: string;
+  sequence: string;
   role: "USER" | "ASSISTANT" | "MANAGER" | "SYSTEM";
   text: string;
   sentAt: string;
@@ -52,11 +53,11 @@ const activeTaskStatuses = new Set<TaskStatus>(["QUEUED", "PROCESSING", "RETRYIN
 function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]) {
   const merged = new Map(current.map((message) => [message.id, message]));
   for (const message of incoming) merged.set(message.id, message);
-  return [...merged.values()].sort(
-    (a, b) =>
-      new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime() ||
-      a.id.localeCompare(b.id),
-  );
+  return [...merged.values()].sort((a, b) => {
+    const left = BigInt(a.sequence);
+    const right = BigInt(b.sequence);
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
 }
 
 function taskLabel(task: AssistantTask) {

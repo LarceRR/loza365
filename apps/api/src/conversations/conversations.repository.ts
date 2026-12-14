@@ -28,49 +28,54 @@ const taskStatusSelect = {
   lastErrorCode: true,
 } as const;
 
+const messageSelect = {
+  id: true,
+  sequence: true,
+  role: true,
+  text: true,
+  sentAt: true,
+  meta: true,
+  assistantTask: { select: taskStatusSelect },
+} as const;
+
 @Injectable()
 export class ConversationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findActiveForProfile(profileId: string) {
-    return this.prisma.conversation.findFirst({
+  async findActiveForProfile(profileId: string) {
+    const conversation = await this.prisma.conversation.findFirst({
       where: { profileId, status: { not: 'CLOSED' } },
       orderBy: { id: 'asc' },
       include: {
         messages: {
-          orderBy: [{ sentAt: 'asc' }, { id: 'asc' }],
+          orderBy: { sequence: 'asc' },
           take: 100,
-          select: {
-            id: true,
-            role: true,
-            text: true,
-            sentAt: true,
-            meta: true,
-            assistantTask: { select: taskStatusSelect },
-          },
+          select: messageSelect,
         },
       },
     });
+    if (!conversation) return null;
+    return {
+      ...conversation,
+      messages: conversation.messages.map(serializeMessage),
+    };
   }
 
-  create(profileId: string) {
-    return this.prisma.conversation.create({
+  async create(profileId: string) {
+    const conversation = await this.prisma.conversation.create({
       data: { id: randomUUID(), profileId, status: 'AI_ACTIVE' },
       include: {
         messages: {
-          orderBy: [{ sentAt: 'asc' }, { id: 'asc' }],
+          orderBy: { sequence: 'asc' },
           take: 100,
-          select: {
-            id: true,
-            role: true,
-            text: true,
-            sentAt: true,
-            meta: true,
-            assistantTask: { select: taskStatusSelect },
-          },
+          select: messageSelect,
         },
       },
     });
+    return {
+      ...conversation,
+      messages: conversation.messages.map(serializeMessage),
+    };
   }
 
   async enqueueUserMessage(input: {
@@ -94,6 +99,7 @@ export class ConversationsRepository {
           },
           select: {
             id: true,
+            sequence: true,
             role: true,
             text: true,
             sentAt: true,
@@ -112,7 +118,7 @@ export class ConversationsRepository {
           : null;
 
         return {
-          message: { ...message, assistantTask: task },
+          message: serializeMessage({ ...message, assistantTask: task }),
           task,
           duplicate: false,
         };
@@ -124,6 +130,7 @@ export class ConversationsRepository {
         where: { clientMessageId: input.clientMessageId },
         select: {
           id: true,
+          sequence: true,
           conversationId: true,
           senderId: true,
           role: true,
@@ -142,54 +149,43 @@ export class ConversationsRepository {
         throw new ConflictException('Idempotency key already belongs to another message');
       }
 
+      const message = serializeMessage({
+        id: existing.id,
+        sequence: existing.sequence,
+        role: existing.role,
+        text: existing.text,
+        sentAt: existing.sentAt,
+        meta: existing.meta,
+        assistantTask: existing.assistantTask,
+      });
       return {
-        message: {
-          id: existing.id,
-          role: existing.role,
-          text: existing.text,
-          sentAt: existing.sentAt,
-          meta: existing.meta,
-          assistantTask: existing.assistantTask,
-        },
+        message,
         task: existing.assistantTask,
         duplicate: true,
       };
     }
   }
 
-  findMessagesAfter(
+  async findMessagesAfter(
     conversationId: string,
-    cursor?: { id: string; sentAt: Date },
+    cursor?: { id: string; sequence: bigint },
   ) {
-    return this.prisma.message.findMany({
+    const messages = await this.prisma.message.findMany({
       where: {
         conversationId,
-        ...(cursor
-          ? {
-              OR: [
-                { sentAt: { gt: cursor.sentAt } },
-                { sentAt: cursor.sentAt, id: { gt: cursor.id } },
-              ],
-            }
-          : {}),
+        ...(cursor ? { sequence: { gt: cursor.sequence } } : {}),
       },
-      orderBy: [{ sentAt: 'asc' }, { id: 'asc' }],
+      orderBy: { sequence: 'asc' },
       take: 100,
-      select: {
-        id: true,
-        role: true,
-        text: true,
-        sentAt: true,
-        meta: true,
-        assistantTask: { select: taskStatusSelect },
-      },
+      select: messageSelect,
     });
+    return messages.map(serializeMessage);
   }
 
   findMessage(conversationId: string, messageId: string) {
     return this.prisma.message.findFirst({
       where: { id: messageId, conversationId },
-      select: { id: true, sentAt: true },
+      select: { id: true, sequence: true },
     });
   }
 
@@ -203,7 +199,7 @@ export class ConversationsRepository {
   async getAssistantHistory(conversationId: string, throughMessageId: string) {
     const currentMessage = await this.prisma.message.findFirst({
       where: { id: throughMessageId, conversationId },
-      select: { id: true, sentAt: true },
+      select: { sequence: true },
     });
     if (!currentMessage) throw new ConflictException('Queued message no longer exists');
 
@@ -211,15 +207,9 @@ export class ConversationsRepository {
       where: {
         conversationId,
         role: { not: 'SYSTEM' },
-        OR: [
-          { sentAt: { lt: currentMessage.sentAt } },
-          {
-            sentAt: currentMessage.sentAt,
-            id: { lte: currentMessage.id },
-          },
-        ],
+        sequence: { lte: currentMessage.sequence },
       },
-      orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
+      orderBy: { sequence: 'desc' },
       take: 100,
       select: { role: true, text: true },
     });
@@ -236,6 +226,7 @@ export class ConversationsRepository {
       'WITH candidate AS (',
       '  SELECT task."id"',
       '  FROM "assistant_tasks" AS task',
+      '  INNER JOIN "messages" AS source_message ON source_message."id" = task."message_id"',
       '  WHERE (',
       '    (task."status" IN (\'QUEUED\'::"AssistantTaskStatus", \'RETRYING\'::"AssistantTaskStatus")',
       '      AND task."available_at" <= CURRENT_TIMESTAMP)',
@@ -248,9 +239,9 @@ export class ConversationsRepository {
       '      AND active."status" = \'PROCESSING\'::"AssistantTaskStatus"',
       '      AND active."id" <> task."id"',
       '  )',
-      '  ORDER BY task."created_at" ASC',
+      '  ORDER BY source_message."sequence" ASC',
       '  LIMIT 1',
-      '  FOR UPDATE SKIP LOCKED',
+      '  FOR UPDATE OF task SKIP LOCKED',
       ')',
       'UPDATE "assistant_tasks" AS task',
       'SET "status" = \'PROCESSING\'::"AssistantTaskStatus",',
@@ -345,6 +336,10 @@ export class ConversationsRepository {
       return true;
     });
   }
+}
+
+function serializeMessage<T extends { sequence: bigint }>(message: T) {
+  return { ...message, sequence: message.sequence.toString() };
 }
 
 function isUniqueConstraintError(error: unknown): boolean {
