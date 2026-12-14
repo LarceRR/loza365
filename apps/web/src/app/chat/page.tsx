@@ -162,13 +162,14 @@ export default function ChatPage() {
     };
   }, [conversation?.id, applyMessages, router]);
 
-  // Poll task state independently from message history, because status changes
-  // do not create a new message cursor.
+  // Poll all outstanding assistant task states in one authenticated request.
   useEffect(() => {
     if (!conversation?.messages.length) return;
     const pending = conversation.messages
       .map((message) => message.assistantTask)
-      .filter((task): task is AssistantTask => Boolean(task && activeTaskStatuses.has(task.status)));
+      .filter((task): task is AssistantTask =>
+        Boolean(task && activeTaskStatuses.has(task.status)),
+      );
     if (!pending.length) return;
 
     let active = true;
@@ -177,25 +178,21 @@ export default function ChatPage() {
       if (busy) return;
       busy = true;
       try {
-        const updates = await Promise.all(pending.map(async (task) => {
-          const response = await fetch(`${apiUrl}/chat/tasks/${encodeURIComponent(task.id)}`, {
-            credentials: "include",
-            cache: "no-store",
-          });
-          if (response.status === 401) {
-            router.replace("/login");
-            return null;
-          }
-          if (!response.ok) return null;
-          return (await response.json()) as AssistantTask;
-        }));
+        const ids = [...new Set(pending.map((task) => task.id))];
+        const response = await fetch(
+          `${apiUrl}/chat/tasks?ids=${encodeURIComponent(ids.join(","))}`,
+          { credentials: "include", cache: "no-store" },
+        );
+        if (response.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        if (!response.ok) return;
+        const updates = (await response.json()) as AssistantTask[];
         if (!active) return;
 
+        const updatesById = new Map(updates.map((task) => [task.id, task] as const));
         let changed = false;
-        const updatesById = new Map(
-          updates.filter((task): task is AssistantTask => task !== null)
-            .map((task) => [task.id, task] as const),
-        );
         const next = messagesRef.current.map((message) => {
           const currentTask = message.assistantTask;
           const updated = currentTask ? updatesById.get(currentTask.id) : undefined;
@@ -212,7 +209,9 @@ export default function ChatPage() {
         });
         if (changed) {
           messagesRef.current = next;
-          setConversation((current) => current ? { ...current, messages: next } : current);
+          setConversation((current) =>
+            current ? { ...current, messages: next } : current,
+          );
         }
       } catch {
         // Task state will be checked again on the next poll.

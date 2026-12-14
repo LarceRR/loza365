@@ -57,6 +57,17 @@ export class ConversationsController {
     return this.conversations.messages(user, afterId);
   }
 
+  @Get('tasks')
+  getTaskStatuses(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('ids') rawIds?: string,
+  ) {
+    const ids = rawIds?.split(',') ?? [];
+    const parsed = z.array(taskIdSchema).min(1).max(100).safeParse(ids);
+    if (!parsed.success) throw new BadRequestException('Invalid task IDs');
+    return this.conversations.taskStatuses(user, parsed.data);
+  }
+
   @Get('tasks/:id')
   getTaskStatus(
     @CurrentUser() user: AuthenticatedUser,

@@ -196,6 +196,16 @@ export class ConversationsRepository {
     });
   }
 
+  getAssistantTasks(profileId: string, taskIds: string[]) {
+    return this.prisma.assistantTask.findMany({
+      where: {
+        id: { in: taskIds },
+        conversation: { profileId },
+      },
+      select: taskStatusSelect,
+    });
+  }
+
   async getAssistantHistory(conversationId: string, throughMessageId: string) {
     const currentMessage = await this.prisma.message.findFirst({
       where: { id: throughMessageId, conversationId },
@@ -238,6 +248,14 @@ export class ConversationsRepository {
       '    WHERE active."conversation_id" = task."conversation_id"',
       '      AND active."status" = \'PROCESSING\'::"AssistantTaskStatus"',
       '      AND active."id" <> task."id"',
+      '  )',
+      '  AND NOT EXISTS (',
+      '    SELECT 1',
+      '    FROM "assistant_tasks" AS earlier',
+      '    INNER JOIN "messages" AS earlier_message ON earlier_message."id" = earlier."message_id"',
+      '    WHERE earlier."conversation_id" = task."conversation_id"',
+      '      AND earlier."status" IN (\'QUEUED\'::"AssistantTaskStatus", \'PROCESSING\'::"AssistantTaskStatus", \'RETRYING\'::"AssistantTaskStatus")',
+      '      AND earlier_message."sequence" < source_message."sequence"',
       '  )',
       '  ORDER BY source_message."sequence" ASC',
       '  LIMIT 1',

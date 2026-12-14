@@ -41,6 +41,10 @@ export class ConversationsService {
     return task;
   }
 
+  async taskStatuses(profile: AuthenticatedUser, taskIds: string[]) {
+    return this.conversations.getAssistantTasks(profile.profileId, taskIds);
+  }
+
   async send(
     profile: AuthenticatedUser,
     text: string,
