@@ -51,7 +51,7 @@ export class ChangeRequestsRepository {
       entityId: string;
       field: PendingActionField;
     },
-  ): Promise<string[]> {
+  ): Promise<{ id: string; conversationId: string }[]> {
     const where = { ...input, status: 'PENDING' as const };
     const previous = await tx.pendingAction.findMany({
       where,
