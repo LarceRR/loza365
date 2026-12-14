@@ -6,7 +6,8 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
-import { finalize, Observable } from 'rxjs';
+import { finalize } from 'rxjs';
+import type { Observable } from 'rxjs';
 import { PinoLogger } from './pino-logger.js';
 
 @Injectable()
