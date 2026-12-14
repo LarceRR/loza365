@@ -67,10 +67,11 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
         },
         history,
       );
-      const assistantMessage = await this.conversations.completeAssistantTask(task, reply);
-      const completedStatus = await this.conversations.getAssistantTask(task.profileId, task.id);
-      if (completedStatus) this.realtime.publishTask(task.conversationId, completedStatus);
-      if (assistantMessage) this.realtime.publishMessage(task.conversationId, assistantMessage);
+      const completed = await this.conversations.completeAssistantTask(task, reply);
+      if (completed) {
+        this.realtime.publishTask(task.conversationId, completed.task);
+        this.realtime.publishMessage(task.conversationId, completed.message);
+      }
     } catch (error) {
       if (!task) {
         const now = Date.now();
