@@ -195,7 +195,8 @@ export default function ChatPage() {
         let changed = false;
         const next = messagesRef.current.map((message) => {
           const currentTask = message.assistantTask;
-          const updated = currentTask ? updatesById.get(currentTask.id) : undefined;
+          if (!currentTask) return message;
+          const updated = updatesById.get(currentTask.id);
           if (!updated) return message;
           const same =
             currentTask.status === updated.status &&
