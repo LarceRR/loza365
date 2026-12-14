@@ -11,15 +11,11 @@ describe('ConversationsGateway', () => {
   function makeSocket(origin = 'http://localhost:3000', cookie = 'sid=valid') {
     return {
       handshake: { headers: { origin, cookie } },
-      data: {},
-      join: vi.fn(),
-      emit: vi.fn(),
-      disconnect: vi.fn(),
-      recovered: false,
+      data: {}, join: vi.fn(), emit: vi.fn(), disconnect: vi.fn(), recovered: false,
     } as unknown as Socket & { data: { profileId?: string; conversationId?: string } };
   }
 
-  async function authenticate(gateway: ConversationsGateway, socket: Socket) {
+  async function runMiddleware(gateway: ConversationsGateway, socket: Socket) {
     let middleware: ((client: Socket, next: (error?: Error) => void) => void) | undefined;
     gateway.afterInit({
       use: (handler: typeof middleware) => { middleware = handler; },
@@ -30,7 +26,7 @@ describe('ConversationsGateway', () => {
     });
   }
 
-  it('authenticates before accepting the socket and joins only the owner conversation', async () => {
+  it('authenticates and joins the owner conversation before accepting the socket', async () => {
     const sessions = {
       authenticateCookieHeader: vi.fn().mockResolvedValue({
         sessionId: 'session-1',
@@ -38,7 +34,7 @@ describe('ConversationsGateway', () => {
       }),
     };
     const conversations = {
-      findActiveForProfile: vi.fn().mockResolvedValue({ id: 'conversation-1' }),
+      findActiveConversationIdForProfile: vi.fn().mockResolvedValue({ id: 'conversation-1' }),
     };
     const gateway = new ConversationsGateway(
       sessions as unknown as SessionGuard,
@@ -47,44 +43,41 @@ describe('ConversationsGateway', () => {
     );
     const socket = makeSocket();
 
-    expect(await authenticate(gateway, socket)).toBeUndefined();
+    expect(await runMiddleware(gateway, socket)).toBeUndefined();
     await gateway.handleConnection(socket);
 
     expect(sessions.authenticateCookieHeader).toHaveBeenCalledWith('sid=valid');
-    expect(conversations.findActiveForProfile).toHaveBeenCalledWith('profile-1');
+    expect(conversations.findActiveConversationIdForProfile).toHaveBeenCalledWith('profile-1');
     expect(socket.join).toHaveBeenCalledWith(conversationRoom('conversation-1'));
     expect(socket.emit).toHaveBeenCalledWith('chat:ready', {
-      conversationId: 'conversation-1',
-      recovered: false,
+      conversationId: 'conversation-1', recovered: false,
     });
   });
 
   it('rejects untrusted origins before reading session data', async () => {
     const sessions = { authenticateCookieHeader: vi.fn() };
-    const conversations = { findActiveForProfile: vi.fn() };
+    const conversations = { findActiveConversationIdForProfile: vi.fn() };
     const gateway = new ConversationsGateway(
       sessions as unknown as SessionGuard,
       conversations as unknown as ConversationsRepository,
       environment,
     );
-    const socket = makeSocket('https://attacker.example');
-
-    expect(await authenticate(gateway, socket)).toBeInstanceOf(Error);
+    expect(await runMiddleware(gateway, makeSocket('https://attacker.example'))).toBeInstanceOf(Error);
     expect(sessions.authenticateCookieHeader).not.toHaveBeenCalled();
-    expect(conversations.findActiveForProfile).not.toHaveBeenCalled();
+    expect(conversations.findActiveConversationIdForProfile).not.toHaveBeenCalled();
   });
 
   it('rejects an unauthenticated socket before joining a room', async () => {
     const sessions = { authenticateCookieHeader: vi.fn().mockResolvedValue(null) };
-    const conversations = { findActiveForProfile: vi.fn() };
+    const conversations = { findActiveConversationIdForProfile: vi.fn() };
     const gateway = new ConversationsGateway(
       sessions as unknown as SessionGuard,
       conversations as unknown as ConversationsRepository,
       environment,
     );
     const socket = makeSocket();
-
-    expect(await authenticate(gateway, socket)).toBeInstanceOf(Error);
-    expect(conversations.findActiveForProfile).not.toHaveBeenCalled();
+    expect(await runMiddleware(gateway, socket)).toBeInstanceOf(Error);
+    expect(socket.join).not.toHaveBeenCalled();
+    expect(conversations.findActiveConversationIdForProfile).not.toHaveBeenCalled();
   });
 });
