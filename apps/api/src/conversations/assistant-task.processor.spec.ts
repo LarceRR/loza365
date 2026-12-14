@@ -88,7 +88,7 @@ describe('AssistantTaskProcessor', () => {
       getAssistantTask: vi.fn().mockResolvedValue({ id: exhaustedTask.id, status: 'PROCESSING', attempts: 4, maxAttempts: 3, availableAt: new Date().toISOString(), lastErrorCode: null }),
       getAssistantHistory: vi.fn(),
       completeAssistantTask: vi.fn(),
-      retryOrFailAssistantTask: vi.fn().mockResolvedValue({ task: { id: exhaustedTask.id, status: 'FAILED', attempts: 4, maxAttempts: 3, availableAt: new Date().toISOString(), lastErrorCode: 'ASSISTANT_UNAVAILABLE' }, message: { id: 'SYSTEM-MESSAGE', role: 'SYSTEM' } }),
+      retryOrFailAssistantTask: vi.fn().mockResolvedValue({ task: { id: exhaustedTask.id, status: 'FAILED', attempts: 4, maxAttempts: 3, availableAt: new Date().toISOString(), lastErrorCode: 'ASSISTANT_UNAVAILABLE' }, message: { id: 'ASSISTANT-ERROR-MESSAGE', role: 'ASSISTANT' } }),
     };
     const assistant = { respond: vi.fn() };
     const processor = new AssistantTaskProcessor(
