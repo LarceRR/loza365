@@ -2,6 +2,7 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { AssistantOrchestrator } from '../assistant/assistant-orchestrator.js';
 import { ConversationsRepository } from './conversations.repository.js';
 import { AssistantTaskProcessor } from './assistant-task.processor.js';
+import { ConversationsGateway } from './conversations.gateway.js';
 
 describe('AssistantTaskProcessor', () => {
   const claimedTask = {
@@ -21,16 +22,18 @@ describe('AssistantTaskProcessor', () => {
     };
     const repository = {
       claimNextAssistantTask: vi.fn().mockResolvedValue(claimedTask),
+      getAssistantTask: vi.fn().mockResolvedValue({ id: claimedTask.id, status: 'PROCESSING', attempts: 1, maxAttempts: 3, availableAt: new Date().toISOString(), lastErrorCode: null }),
       getAssistantHistory: vi.fn().mockResolvedValue([
         { role: 'USER', text: 'Здравствуйте' },
       ]),
-      completeAssistantTask: vi.fn().mockResolvedValue(true),
+      completeAssistantTask: vi.fn().mockResolvedValue({ id: 'ASSISTANT-MESSAGE', role: 'ASSISTANT' }),
       retryOrFailAssistantTask: vi.fn(),
     };
     const assistant = { respond: vi.fn().mockResolvedValue(reply) };
     const processor = new AssistantTaskProcessor(
       repository as unknown as ConversationsRepository,
       assistant as unknown as AssistantOrchestrator,
+      { publishTask: vi.fn(), publishMessage: vi.fn() } as unknown as ConversationsGateway,
     );
 
     await processor.processNext();
@@ -53,9 +56,10 @@ describe('AssistantTaskProcessor', () => {
   it('schedules a retry when the assistant provider is unavailable', async () => {
     const repository = {
       claimNextAssistantTask: vi.fn().mockResolvedValue(claimedTask),
+      getAssistantTask: vi.fn().mockResolvedValue({ id: claimedTask.id, status: 'PROCESSING', attempts: 1, maxAttempts: 3, availableAt: new Date().toISOString(), lastErrorCode: null }),
       getAssistantHistory: vi.fn().mockResolvedValue([]),
       completeAssistantTask: vi.fn(),
-      retryOrFailAssistantTask: vi.fn().mockResolvedValue(true),
+      retryOrFailAssistantTask: vi.fn().mockResolvedValue({ task: { id: claimedTask.id, status: 'RETRYING', attempts: 1, maxAttempts: 3, availableAt: new Date().toISOString(), lastErrorCode: 'ASSISTANT_UNAVAILABLE' }, message: null }),
     };
     const assistant = {
       respond: vi.fn().mockRejectedValue(
@@ -65,6 +69,7 @@ describe('AssistantTaskProcessor', () => {
     const processor = new AssistantTaskProcessor(
       repository as unknown as ConversationsRepository,
       assistant as unknown as AssistantOrchestrator,
+      { publishTask: vi.fn(), publishMessage: vi.fn() } as unknown as ConversationsGateway,
     );
 
     await processor.processNext();
@@ -80,14 +85,16 @@ describe('AssistantTaskProcessor', () => {
     const exhaustedTask = { ...claimedTask, attempts: 4, maxAttempts: 3 };
     const repository = {
       claimNextAssistantTask: vi.fn().mockResolvedValue(exhaustedTask),
+      getAssistantTask: vi.fn().mockResolvedValue({ id: exhaustedTask.id, status: 'PROCESSING', attempts: 4, maxAttempts: 3, availableAt: new Date().toISOString(), lastErrorCode: null }),
       getAssistantHistory: vi.fn(),
       completeAssistantTask: vi.fn(),
-      retryOrFailAssistantTask: vi.fn().mockResolvedValue(true),
+      retryOrFailAssistantTask: vi.fn().mockResolvedValue({ task: { id: exhaustedTask.id, status: 'FAILED', attempts: 4, maxAttempts: 3, availableAt: new Date().toISOString(), lastErrorCode: 'ASSISTANT_UNAVAILABLE' }, message: { id: 'SYSTEM-MESSAGE', role: 'SYSTEM' } }),
     };
     const assistant = { respond: vi.fn() };
     const processor = new AssistantTaskProcessor(
       repository as unknown as ConversationsRepository,
       assistant as unknown as AssistantOrchestrator,
+      { publishTask: vi.fn(), publishMessage: vi.fn() } as unknown as ConversationsGateway,
     );
 
     await processor.processNext();
