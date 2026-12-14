@@ -193,7 +193,7 @@ export default function ChatPage() {
         let changed = false;
         const updatesById = new Map(
           updates.filter((task): task is AssistantTask => task !== null)
-            .map((task) => [task.id, task]),
+            .map((task) => [task.id, task] as const),
         );
         const next = messagesRef.current.map((message) => {
           const currentTask = message.assistantTask;

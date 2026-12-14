@@ -31,7 +31,7 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  private async processNext() {
+  async processNext() {
     if (this.running) return;
     this.running = true;
     let task: Awaited<ReturnType<ConversationsRepository['claimNextAssistantTask']>> = null;

@@ -1,0 +1,101 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+import { AssistantOrchestrator } from '../assistant/assistant-orchestrator.js';
+import { ConversationsRepository } from './conversations.repository.js';
+import { AssistantTaskProcessor } from './assistant-task.processor.js';
+
+describe('AssistantTaskProcessor', () => {
+  const claimedTask = {
+    id: '00000000-0000-4000-8000-000000000001',
+    conversationId: 'CHAT-1',
+    messageId: 'MESSAGE-1',
+    profileId: 'U1',
+    attempts: 1,
+    maxAttempts: 3,
+    lockToken: '00000000-0000-4000-8000-000000000002',
+  };
+
+  it('processes a claimed task and commits the assistant reply', async () => {
+    const reply = {
+      text: 'Здравствуйте! Чем могу помочь?',
+      sources: [],
+    };
+    const repository = {
+      claimNextAssistantTask: vi.fn().mockResolvedValue(claimedTask),
+      getAssistantHistory: vi.fn().mockResolvedValue([
+        { role: 'USER', text: 'Здравствуйте' },
+      ]),
+      completeAssistantTask: vi.fn().mockResolvedValue(true),
+      retryOrFailAssistantTask: vi.fn(),
+    };
+    const assistant = { respond: vi.fn().mockResolvedValue(reply) };
+    const processor = new AssistantTaskProcessor(
+      repository as unknown as ConversationsRepository,
+      assistant as unknown as AssistantOrchestrator,
+    );
+
+    await processor.processNext();
+
+    expect(repository.getAssistantHistory).toHaveBeenCalledWith(
+      'CHAT-1',
+      'MESSAGE-1',
+    );
+    expect(assistant.respond).toHaveBeenCalledWith(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      [{ role: 'USER', text: 'Здравствуйте' }],
+    );
+    expect(repository.completeAssistantTask).toHaveBeenCalledWith(
+      claimedTask,
+      reply,
+    );
+    expect(repository.retryOrFailAssistantTask).not.toHaveBeenCalled();
+  });
+
+  it('schedules a retry when the assistant provider is unavailable', async () => {
+    const repository = {
+      claimNextAssistantTask: vi.fn().mockResolvedValue(claimedTask),
+      getAssistantHistory: vi.fn().mockResolvedValue([]),
+      completeAssistantTask: vi.fn(),
+      retryOrFailAssistantTask: vi.fn().mockResolvedValue(true),
+    };
+    const assistant = {
+      respond: vi.fn().mockRejectedValue(
+        new ServiceUnavailableException('provider unavailable'),
+      ),
+    };
+    const processor = new AssistantTaskProcessor(
+      repository as unknown as ConversationsRepository,
+      assistant as unknown as AssistantOrchestrator,
+    );
+
+    await processor.processNext();
+
+    expect(repository.retryOrFailAssistantTask).toHaveBeenCalledWith(
+      claimedTask,
+      2_000,
+    );
+    expect(repository.completeAssistantTask).not.toHaveBeenCalled();
+  });
+
+  it('marks a recovered task as failed after the attempt limit', async () => {
+    const exhaustedTask = { ...claimedTask, attempts: 4, maxAttempts: 3 };
+    const repository = {
+      claimNextAssistantTask: vi.fn().mockResolvedValue(exhaustedTask),
+      getAssistantHistory: vi.fn(),
+      completeAssistantTask: vi.fn(),
+      retryOrFailAssistantTask: vi.fn().mockResolvedValue(true),
+    };
+    const assistant = { respond: vi.fn() };
+    const processor = new AssistantTaskProcessor(
+      repository as unknown as ConversationsRepository,
+      assistant as unknown as AssistantOrchestrator,
+    );
+
+    await processor.processNext();
+
+    expect(repository.retryOrFailAssistantTask).toHaveBeenCalledWith(
+      exhaustedTask,
+      0,
+    );
+    expect(assistant.respond).not.toHaveBeenCalled();
+  });
+});
