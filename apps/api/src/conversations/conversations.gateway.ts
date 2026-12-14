@@ -13,13 +13,10 @@ import { SessionGuard } from '../auth/session.guard.js';
 import { ConversationsRepository } from './conversations.repository.js';
 
 const logger = new Logger('ConversationsGateway');
-
 type RealtimeSocket = Socket & {
-  data: {
-    profileId?: string;
-    conversationId?: string;
-  };
+  data: { profileId?: string; conversationId?: string };
 };
+type SocketMiddleware = (client: Socket, next: (error?: Error) => void) => void;
 
 export function conversationRoom(conversationId: string): string {
   return `conversation:${conversationId}`;
@@ -52,16 +49,15 @@ export class ConversationsGateway
   ) {}
 
   afterInit(namespace: Namespace): void {
-    // Socket.IO middleware runs before the connection is accepted, unlike
-    // async handleConnection hooks which Nest does not await as a gate.
+    // Authenticate and join the private room before Socket.IO accepts the connection.
     namespace.use((client, next) => {
-      void this.authenticate(client as RealtimeSocket)
+      void this.prepareConnection(client as RealtimeSocket)
         .then(() => next())
         .catch(() => next(new Error('Unauthorized')));
     });
   }
 
-  private async authenticate(client: RealtimeSocket): Promise<void> {
+  private async prepareConnection(client: RealtimeSocket): Promise<void> {
     const origin = client.handshake.headers.origin;
     if (
       typeof origin !== 'string' ||
@@ -76,35 +72,27 @@ export class ConversationsGateway
     if (!authenticated || authenticated.user.role !== 'CLIENT') {
       throw new Error('Unauthorized session');
     }
+
+    const conversation = await this.conversations.findActiveConversationIdForProfile(
+      authenticated.user.profileId,
+    );
+    if (!conversation) throw new Error('Active conversation not found');
+
     client.data.profileId = authenticated.user.profileId;
+    client.data.conversationId = conversation.id;
+    await client.join(conversationRoom(conversation.id));
   }
 
-  async handleConnection(client: RealtimeSocket): Promise<void> {
-    try {
-      const profileId = client.data.profileId;
-      if (!profileId) {
-        client.disconnect(true);
-        return;
-      }
-
-      // Never accept a conversation ID from the browser. Resolve the room
-      // from the authenticated profile on the server.
-      const conversation = await this.conversations.findActiveForProfile(profileId);
-      if (!conversation) {
-        client.disconnect(true);
-        return;
-      }
-
-      client.data.conversationId = conversation.id;
-      await client.join(conversationRoom(conversation.id));
-      client.emit('chat:ready', {
-        conversationId: conversation.id,
-        recovered: client.recovered,
-      });
-      logger.log(`Client connected to conversation ${conversation.id}`);
-    } catch {
+  handleConnection(client: RealtimeSocket): void {
+    if (!client.data.profileId || !client.data.conversationId) {
       client.disconnect(true);
+      return;
     }
+    client.emit('chat:ready', {
+      conversationId: client.data.conversationId,
+      recovered: client.recovered,
+    });
+    logger.log(`Client connected to conversation ${client.data.conversationId}`);
   }
 
   handleDisconnect(client: RealtimeSocket): void {
