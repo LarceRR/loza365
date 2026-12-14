@@ -308,7 +308,13 @@ export class ConversationsRepository {
           lastErrorCode: null,
         },
       });
-      if (updated.count !== 1) return false;
+      if (updated.count !== 1) return null;
+
+      const completedTask = await tx.assistantTask.findUnique({
+        where: { id: task.id },
+        select: taskStatusSelect,
+      });
+      if (!completedTask) return null;
 
       const message = await tx.message.create({
         data: {
@@ -326,7 +332,10 @@ export class ConversationsRepository {
         },
         select: messageSelect,
       });
-      return serializeMessage(message);
+      return {
+        task: completedTask,
+        message: serializeMessage(message),
+      };
     });
   }
 
