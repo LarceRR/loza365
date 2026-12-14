@@ -230,6 +230,13 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .typingDots span {
+    animation: none;
+    opacity: .7;
+  }
+}
+
 .buttonSpinner {
   width: 12px;
   height: 12px;
