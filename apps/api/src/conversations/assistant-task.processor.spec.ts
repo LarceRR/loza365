@@ -83,18 +83,31 @@ describe('AssistantTaskProcessor', () => {
 
   it('marks a recovered task as failed after the attempt limit', async () => {
     const exhaustedTask = { ...claimedTask, attempts: 4, maxAttempts: 3 };
+    const failedTask = {
+      id: exhaustedTask.id,
+      status: 'FAILED',
+      attempts: 4,
+      maxAttempts: 3,
+      availableAt: new Date().toISOString(),
+      lastErrorCode: 'ASSISTANT_UNAVAILABLE',
+    };
+    const failedMessage = {
+      id: 'ASSISTANT-ERROR-MESSAGE',
+      role: 'ASSISTANT',
+    };
+    const realtime = { publishTask: vi.fn(), publishMessage: vi.fn() };
     const repository = {
       claimNextAssistantTask: vi.fn().mockResolvedValue(exhaustedTask),
       getAssistantTask: vi.fn().mockResolvedValue({ id: exhaustedTask.id, status: 'PROCESSING', attempts: 4, maxAttempts: 3, availableAt: new Date().toISOString(), lastErrorCode: null }),
       getAssistantHistory: vi.fn(),
       completeAssistantTask: vi.fn(),
-      retryOrFailAssistantTask: vi.fn().mockResolvedValue({ task: { id: exhaustedTask.id, status: 'FAILED', attempts: 4, maxAttempts: 3, availableAt: new Date().toISOString(), lastErrorCode: 'ASSISTANT_UNAVAILABLE' }, message: { id: 'ASSISTANT-ERROR-MESSAGE', role: 'ASSISTANT' } }),
+      retryOrFailAssistantTask: vi.fn().mockResolvedValue({ task: failedTask, message: failedMessage }),
     };
     const assistant = { respond: vi.fn() };
     const processor = new AssistantTaskProcessor(
       repository as unknown as ConversationsRepository,
       assistant as unknown as AssistantOrchestrator,
-      { publishTask: vi.fn(), publishMessage: vi.fn() } as unknown as ConversationsGateway,
+      realtime as unknown as ConversationsGateway,
     );
 
     await processor.processNext();
@@ -104,5 +117,16 @@ describe('AssistantTaskProcessor', () => {
       0,
     );
     expect(assistant.respond).not.toHaveBeenCalled();
+    expect(realtime.publishMessage).toHaveBeenCalledWith(
+      exhaustedTask.conversationId,
+      failedMessage,
+    );
+    expect(realtime.publishTask).toHaveBeenCalledWith(
+      exhaustedTask.conversationId,
+      failedTask,
+    );
+    expect(realtime.publishMessage.mock.invocationCallOrder[0]).toBeLessThan(
+      realtime.publishTask.mock.invocationCallOrder[0],
+    );
   });
 });
