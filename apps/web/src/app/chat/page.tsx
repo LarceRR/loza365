@@ -51,9 +51,42 @@ type SendResponse = {
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const activeTaskStatuses = new Set<TaskStatus>(["QUEUED", "PROCESSING", "RETRYING"]);
 
+function preferTaskUpdate(current: AssistantTask | null | undefined, incoming: AssistantTask | null | undefined) {
+  if (!current) return incoming ?? null;
+  if (!incoming) return current;
+
+  const terminal = new Set<TaskStatus>(["COMPLETED", "FAILED"]);
+  if (terminal.has(current.status)) return current;
+  if (terminal.has(incoming.status)) return incoming;
+  if (incoming.attempts !== current.attempts) {
+    return incoming.attempts > current.attempts ? incoming : current;
+  }
+
+  const priority: Record<TaskStatus, number> = {
+    QUEUED: 0,
+    PROCESSING: 1,
+    RETRYING: 2,
+    COMPLETED: 3,
+    FAILED: 3,
+  };
+  return priority[incoming.status] > priority[current.status] ? incoming : current;
+}
+
 function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]) {
   const merged = new Map(current.map((message) => [message.id, message]));
-  for (const message of incoming) merged.set(message.id, message);
+  for (const message of incoming) {
+    const existing = merged.get(message.id);
+    if (!existing) {
+      merged.set(message.id, message);
+      continue;
+    }
+    const assistantTask = preferTaskUpdate(existing.assistantTask, message.assistantTask);
+    merged.set(message.id, {
+      ...existing,
+      ...message,
+      ...(assistantTask ? { assistantTask } : {}),
+    });
+  }
   return [...merged.values()].sort((a, b) => {
     const left = BigInt(a.sequence);
     const right = BigInt(b.sequence);
@@ -134,15 +167,10 @@ export default function ChatPage() {
     const next = messagesRef.current.map((message) => {
       if (message.assistantTask?.id !== task.id) return message;
       const currentTask = message.assistantTask;
-      if (
-        currentTask.status === task.status &&
-        currentTask.attempts === task.attempts &&
-        currentTask.maxAttempts === task.maxAttempts &&
-        currentTask.availableAt === task.availableAt &&
-        currentTask.lastErrorCode === task.lastErrorCode
-      ) return message;
+      const preferredTask = preferTaskUpdate(currentTask, task);
+      if (preferredTask === currentTask) return message;
       changed = true;
-      return { ...message, assistantTask: task };
+      return { ...message, assistantTask: preferredTask };
     });
     if (changed) {
       messagesRef.current = next;
