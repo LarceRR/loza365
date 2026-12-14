@@ -54,6 +54,7 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
         {
           profileId: task.profileId,
           conversationId: task.conversationId,
+          assistantTaskId: task.id,
         },
         history,
       );

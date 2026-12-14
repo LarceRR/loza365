@@ -16,6 +16,7 @@ export interface ChatMessage {
 export interface AssistantToolContext {
   profileId: string;
   conversationId: string;
+  assistantTaskId?: string;
 }
 
 export interface AssistantSource {

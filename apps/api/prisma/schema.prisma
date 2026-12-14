@@ -379,6 +379,7 @@ model AssistantTask {
   updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
   conversation   Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   message        Message             @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  pendingAction  PendingAction?
 
   @@index([status, availableAt, createdAt])
   @@map("assistant_tasks")
@@ -424,6 +425,8 @@ model PendingAction {
   profile         Profile             @relation(fields: [profileId], references: [id], onDelete: Cascade)
   conversation    Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   job             Job?
+  sourceTaskId    String?             @unique @map("source_task_id") @db.Uuid
+  sourceTask      AssistantTask?      @relation(fields: [sourceTaskId], references: [id], onDelete: SetNull)
 
   @@index([profileId, conversationId])
   @@index([expiresAt])
