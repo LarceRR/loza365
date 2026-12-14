@@ -144,7 +144,8 @@ export class ConversationsRepository {
       if (
         !existing ||
         existing.conversationId !== input.conversationId ||
-        existing.senderId !== input.senderId
+        existing.senderId !== input.senderId ||
+        existing.text !== input.text
       ) {
         throw new ConflictException('Idempotency key already belongs to another message');
       }
@@ -241,7 +242,7 @@ export class ConversationsRepository {
       '    (task."status" IN (\'QUEUED\'::"AssistantTaskStatus", \'RETRYING\'::"AssistantTaskStatus")',
       '      AND task."available_at" <= CURRENT_TIMESTAMP)',
       '    OR (task."status" = \'PROCESSING\'::"AssistantTaskStatus"',
-      '      AND task."locked_at" < CURRENT_TIMESTAMP - INTERVAL \'90 seconds\')',
+      '      AND task."locked_at" < CURRENT_TIMESTAMP - INTERVAL \'5 minutes\')',
       '  )',
       '  AND NOT EXISTS (',
       '    SELECT 1 FROM "assistant_tasks" AS active',

@@ -16,6 +16,7 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AssistantTaskProcessor.name);
   private timer: ReturnType<typeof setInterval> | undefined;
   private running = false;
+  private lastQueuePollErrorAt = 0;
 
   constructor(
     private readonly conversations: ConversationsRepository,
@@ -58,6 +59,13 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
       );
       await this.conversations.completeAssistantTask(task, reply);
     } catch {
+      if (!task) {
+        const now = Date.now();
+        if (now - this.lastQueuePollErrorAt >= 30_000) {
+          this.logger.error('Failed to poll the assistant task queue');
+          this.lastQueuePollErrorAt = now;
+        }
+      }
       if (task) {
         const delay = Math.min(
           MAX_RETRY_DELAY_MS,
