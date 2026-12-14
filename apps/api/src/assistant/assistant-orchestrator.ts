@@ -49,10 +49,11 @@ export class AssistantOrchestrator {
       if (response.toolCalls.length === 0) {
         const text = response.content?.trim().slice(0, 4_000);
         return {
-          text: confirmationCard
-            ? 'Проверьте карточку изменения ниже. Данные ещё не изменены. Нажмите «Подтвердить», чтобы выполнить изменение, или «Отменить», чтобы отказаться.'
-            : text ||
-              'Не удалось подготовить ответ. Попробуйте переформулировать вопрос.',
+          text:
+            text ||
+            (confirmationCard
+              ? 'Проверьте карточку изменения ниже. Данные не изменятся, пока вы не подтвердите запрос.'
+              : 'Не удалось подготовить ответ. Попробуйте переформулировать вопрос.'),
           sources: [...sources.values()],
           ...(confirmationCard ? { confirmationCard } : {}),
         };

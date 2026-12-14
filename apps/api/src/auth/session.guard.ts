@@ -43,18 +43,6 @@ export class SessionGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const unsafeMethod = !['GET', 'HEAD', 'OPTIONS'].includes(
-      request.method.toUpperCase(),
-    );
-    const origin = request.headers.origin;
-    if (
-      unsafeMethod &&
-      origin !== undefined &&
-      origin !== new URL(this.environment.WEB_ORIGIN).origin
-    ) {
-      throw new ForbiddenException('Invalid request origin');
-    }
-
     const value = readSessionCookie(request);
     if (!value) throw new UnauthorizedException();
 
@@ -80,6 +68,21 @@ export class SessionGuard implements CanActivate {
       include: { profile: true },
     });
     if (!session) throw new UnauthorizedException();
+
+    // CSRF validation runs after session validation so missing/forged cookies
+    // consistently produce 401, including minimal request objects in unit tests.
+    // A missing method is treated as unsafe rather than bypassing Origin checks.
+    const method =
+      typeof request.method === 'string' ? request.method.toUpperCase() : 'POST';
+    const unsafeMethod = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+    const origin = request.headers.origin;
+    if (
+      unsafeMethod &&
+      origin !== undefined &&
+      origin !== new URL(this.environment.WEB_ORIGIN).origin
+    ) {
+      throw new ForbiddenException('Invalid request origin');
+    }
 
     request.user = {
       profileId: session.profileId,
