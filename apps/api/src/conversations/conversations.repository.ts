@@ -341,6 +341,14 @@ export class ConversationsRepository {
       if (updated.count !== 1) return false;
 
       if (!retry) {
+        await tx.pendingAction.updateMany({
+          where: {
+            sourceTaskId: task.id,
+            status: 'PENDING',
+          },
+          data: { status: 'FAILED' },
+        });
+
         await tx.message.create({
           data: {
             id: randomUUID(),

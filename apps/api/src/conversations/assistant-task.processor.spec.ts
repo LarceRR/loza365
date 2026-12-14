@@ -40,7 +40,7 @@ describe('AssistantTaskProcessor', () => {
       'MESSAGE-1',
     );
     expect(assistant.respond).toHaveBeenCalledWith(
-      { profileId: 'U1', conversationId: 'CHAT-1' },
+      { profileId: 'U1', conversationId: 'CHAT-1', assistantTaskId: claimedTask.id },
       [{ role: 'USER', text: 'Здравствуйте' }],
     );
     expect(repository.completeAssistantTask).toHaveBeenCalledWith(
