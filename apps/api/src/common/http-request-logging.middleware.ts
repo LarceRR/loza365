@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
-import { PinoLogger } from './pino-logger.js';
+import type { PinoLogger } from './pino-logger.js';
 
 export function createHttpRequestLoggingMiddleware(logger: PinoLogger) {
   return (request: Request, response: Response, next: NextFunction): void => {
