@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { CertificatesService } from '../../certificates/certificates.service.js';
 import { ChangeRequestsService } from '../../change-requests/change-requests.service.js';
@@ -8,6 +9,22 @@ import { PhotosService } from '../../photos/photos.service.js';
 import { HandoffService } from '../../handoff/handoff.service.js';
 import { defineAssistantTool } from '../assistant.types.js';
 import type { AssistantTool } from '../assistant.types.js';
+
+const questionnaireSchema = z.object({
+  question: z.string().trim().min(2).max(300),
+  selectionMode: z.enum(['single', 'multiple']),
+  options: z.array(z.object({
+    id: z.string().trim().min(1).max(40).regex(/^[a-z0-9_-]+$/),
+    label: z.string().trim().min(1).max(100),
+    description: z.string().trim().max(180).optional(),
+  }).strict()).min(2).max(8),
+  submitLabel: z.string().trim().min(1).max(40).optional(),
+}).strict().superRefine((value, context) => {
+  const ids = value.options.map((option) => option.id);
+  if (new Set(ids).size !== ids.length) {
+    context.addIssue({ code: 'custom', message: 'Option ids must be unique', path: ['options'] });
+  }
+});
 
 const searchKnowledgeSchema = z
   .object({ query: z.string().min(1).max(300) })
@@ -64,6 +81,17 @@ export class AssistantTools {
 
   all(): AssistantTool[] {
     return [
+      defineAssistantTool({
+        name: 'questionnaire',
+        description: 'Ask the customer a clarification question using a native choice card. ALWAYS use this tool instead of asking a clarification question in plain text. Use selectionMode=single when exactly one answer is needed, or multiple when several answers may apply. Generate concise, mutually clear options yourself when the question is general. When choices depend on certificates, orders, or other stored data, call the relevant read tools first and build options only from their returned records. Never ask the customer to type an identifier, name, or explanation manually; provide useful choices and a safe “Не уверен(а)” option when appropriate. Do not invent database records.',
+        schema: questionnaireSchema,
+        execute: async (_context, input) => ({
+          data: {
+            status: 'ready',
+            questionnaire: { id: randomUUID(), ...input },
+          },
+        }),
+      }),
       defineAssistantTool({
         name: 'search_knowledge',
         description:
