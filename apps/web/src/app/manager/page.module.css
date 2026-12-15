@@ -810,3 +810,14 @@
   color: var(--brand-muted);
   line-height: 1.4;
 }
+
+
+/* Proactive welcome is a regular assistant-style bubble, not a system notice. */
+.welcomeMessage {
+  align-self: flex-start;
+  width: min(100%, 660px);
+  max-width: 100%;
+  border-color: #e8e1d7;
+  border-radius: 13px 13px 13px 4px;
+  background: #fbf8f2;
+}
