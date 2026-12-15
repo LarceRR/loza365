@@ -853,3 +853,49 @@
 }
 
 .chatStatusOffline::before { background: var(--brand-wine); }
+
+
+/* Keep every support-side message on the left; only the customer's own
+   messages are right-aligned in the client chat. */
+.managerReply {
+  align-self: flex-start;
+  border-color: #e8e1d7;
+  border-radius: 13px 13px 13px 4px;
+  background: #fbf8f2;
+}
+.systemMessage {
+  align-self: flex-start;
+  width: min(100%, 660px);
+  max-width: 100%;
+  border-color: #ebe8df;
+  border-radius: 13px 13px 13px 4px;
+  background: var(--brand-cream);
+}
+.welcomeMessage {
+  align-self: flex-start;
+  width: min(100%, 660px);
+  max-width: 100%;
+  border-color: #e8e1d7;
+  border-radius: 13px 13px 13px 4px;
+  background: #fbf8f2;
+}
+
+/* New messages softly fade in and rise into place. */
+.message {
+  animation: messageAppear 280ms cubic-bezier(.2, .75, .25, 1) both;
+}
+@keyframes messageAppear {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .message {
+    animation: none;
+  }
+}
