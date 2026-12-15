@@ -163,11 +163,17 @@ describe('ConversationsRepository.getAssistantHistory', () => {
     };
     const repository = new ConversationsRepository(prisma as unknown as PrismaService);
 
-    await expect(repository.getAssistantHistory('CHAT-1', 'MESSAGE-3')).resolves.toEqual([
+    const history = await repository.getAssistantHistory('CHAT-1', 'MESSAGE-3');
+    expect(history).toEqual([
       { role: 'ASSISTANT', text: 'Здравствуйте! Помогу разобраться с заказом.' },
       { role: 'USER', text: 'Статус заказа' },
       { role: 'ASSISTANT', text: 'Выберите сертификат из списка.' },
     ]);
+    const assistantRespond = (messages: {
+      role: 'USER' | 'MANAGER' | 'ASSISTANT';
+      text: string;
+    }[]) => messages;
+    expect(assistantRespond(history)).toHaveLength(3);
     expect(prisma.message.findMany).toHaveBeenCalledWith({
       where: { conversationId: 'CHAT-1', sequence: { lte: 3n } },
       orderBy: { sequence: 'desc' },
