@@ -264,10 +264,7 @@ export default function ManagerPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <div className={styles.managerHeaderIdentity}>
-          <BrandLockup descriptor="Поддержка" />
-          <div className={styles.managerTitle}>
-            <h1>Обращения</h1>
-          </div>
+          <BrandLockup descriptor="" />
         </div>
         {currentUser && (
           <AccountControl
@@ -345,7 +342,7 @@ export default function ManagerPage() {
                   </span>
                 </button>
                 );
-              })}              ))}
+              })}
             </div>
           )}
         </aside>
@@ -380,7 +377,7 @@ export default function ManagerPage() {
               {hasUsefulSummary(detail.facts, detail.openQuestion) && (
                 <details className={styles.summaryDetails}>
                   <summary>Резюме обращения</summary>
-                  {toFacts(detail.facts).length > 0 && <ul>{toFacts(detail.facts).map((fact, index) => <li key={index}>{fact}</li>)}</ul>}
+                  {toFacts(detail.facts).filter(isUsefulText).length > 0 && <ul>{toFacts(detail.facts).filter(isUsefulText).map((fact, index) => <li key={index}>{fact}</li>)}</ul>}
                   {isUsefulText(detail.openQuestion) && <p>{detail.openQuestion}</p>}
                 </details>
               )}
@@ -497,11 +494,12 @@ function isUsefulText(value: string) {
     "уточнить вопрос клиента и помочь в этом диалоге.",
     "изучить вопрос клиента и помочь в этом диалоге.",
     "уточнить вопрос клиента и помочь.",
+    "клиент запросил связь с менеджером через чат.",
   ].includes(normalized);
 }
 
 function hasUsefulSummary(facts: unknown, openQuestion: string) {
-  return toFacts(facts).length > 0 || isUsefulText(openQuestion);
+  return toFacts(facts).some(isUsefulText) || isUsefulText(openQuestion);
 }
 
 function formatTime(value: string) {
