@@ -403,6 +403,7 @@ export default function ChatPage() {
     const text = rawText.trim();
     if (!text || sending) return;
 
+    const sendingProfileId = profileIdRef.current;
     const requestId = requestRef.current?.text === text
       ? requestRef.current.id
       : crypto.randomUUID();
@@ -426,6 +427,11 @@ export default function ChatPage() {
         throw new Error(response.status === 429
           ? "Слишком много сообщений подряд. Подождите немного и повторите."
           : "Не удалось подтвердить приём сообщения. Текст остался в поле.");
+      }
+
+      if (sendingProfileId && sendingProfileId !== profileIdRef.current) {
+        requestRef.current = null;
+        return;
       }
 
       if (conversationIdRef.current && result.conversationId !== conversationIdRef.current) {
