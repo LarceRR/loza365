@@ -94,12 +94,15 @@ export class ConversationsRepository {
       create: {
         id: conversationId,
         conversationId,
-        role: 'SYSTEM',
+        role: 'ASSISTANT',
         text,
         sentAt: new Date(),
-        meta: toPrismaJson({ questionnaire }),
+        meta: toPrismaJson({ questionnaire, proactive: true }),
       },
-      update: {},
+      update: {
+        role: 'ASSISTANT',
+        meta: toPrismaJson({ questionnaire, proactive: true }),
+      },
       select: messageSelect,
     });
     return serializeMessage(message);
