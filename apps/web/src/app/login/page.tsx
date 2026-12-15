@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react";
-import { BrandLockup } from "../../components/brand-lockup.js";
+import { BrandLockup } from "../../components/brand-lockup";
 import styles from "./page.module.css";
 
 type TestProfile = {
