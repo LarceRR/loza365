@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
-import { ArrowUpRight, Headset, MessageCircle } from "lucide-react";
+import { ArrowUpRight, Headset } from "lucide-react";
 import { AccountControl } from "../../components/account-control";
 import styles from "./page.module.css";
 
@@ -52,6 +52,7 @@ type ChatMessage = {
 type SessionUser = { profileId: string; fullName: string; role: "CLIENT" | "MANAGER" };
 type Conversation = {
   id: string;
+  profileId: string;
   status: "AI_ACTIVE" | "WAITING_FOR_MANAGER" | "MANAGER_ACTIVE";
   messages: ChatMessage[];
 };
@@ -65,6 +66,13 @@ type SendResponse = {
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const activeTaskStatuses = new Set<TaskStatus>(["QUEUED", "PROCESSING", "RETRYING"]);
+const welcomeMessageText = "Здравствуйте! Помогу разобраться с сертификатом, заказом или фотографиями.";
+const welcomeActions = [
+  { id: "photos", label: "Проверить фото" },
+  { id: "order", label: "Статус заказа" },
+  { id: "certificate", label: "Сертификат" },
+  { id: "manager", label: "Связаться с менеджером" },
+] as const;
 
 function isSameDay(left: string, right: string) {
   const a = new Date(left);
@@ -206,6 +214,17 @@ export default function ChatPage() {
     if (!response.ok) throw new Error("Не удалось загрузить диалог.");
     const result = await response.json() as Conversation;
     if (requestId !== loadRequestRef.current) return;
+    if (result.profileId !== nextProfileId) {
+      // The session cookie changed between /auth/me and /chat/conversation.
+      // Never render messages returned for a different account.
+      messagesRef.current = [];
+      conversationIdRef.current = null;
+      requestRef.current = null;
+      setConversation(null);
+      setError("Профиль изменился. Перезагружаем переписку…");
+      window.location.reload();
+      return;
+    }
 
     // Message cache is scoped to one conversation only. Never merge across
     // profile/account switches, even when requests finish out of order.
@@ -380,7 +399,7 @@ export default function ChatPage() {
       });
       if (!response.ok) throw new Error("Не удалось завершить сеанс.");
       clearSessionView();
-      router.replace("/login");
+      window.location.replace("/login");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось завершить сеанс.");
     } finally {
@@ -699,12 +718,30 @@ export default function ChatPage() {
             </Fragment>
               );
             })
+          ) : conversation ? (
+            <article className={`${styles.message} ${styles.assistantMessage} ${styles.welcomeMessage}`}>
+              <p className={styles.text}>{welcomeMessageText}</p>
+              {conversation.status === "AI_ACTIVE" && (
+                <section className={styles.questionnaire} aria-label="Быстрые действия">
+                  <strong className={styles.questionnaireQuestion}>С чего начнём?</strong>
+                  <div className={styles.questionnaireOptions}>
+                    {welcomeActions.map((action) => (
+                      <button
+                        type="button"
+                        key={action.id}
+                        className={styles.questionnaireOption}
+                        disabled={sending}
+                        onClick={() => void sendText(action.label, false)}
+                      >
+                        <span>{action.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </article>
           ) : (
-            <div className={styles.emptyState}>
-              <span className={styles.emptyMark}><MessageCircle size={20} strokeWidth={1.7} aria-hidden="true" /></span>
-              <strong>Чем можем помочь?</strong>
-              <p>Помогу с сертификатом, заказом или фотографиями. Выберите действие выше или напишите, что случилось.</p>
-            </div>
+            <p className={styles.placeholder}>Не удалось открыть переписку. Обновите страницу.</p>
           )}
           {conversation?.status === "AI_ACTIVE" && conversation.messages.some(
             (message) =>
