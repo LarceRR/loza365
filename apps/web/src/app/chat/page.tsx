@@ -381,7 +381,6 @@ export default function ChatPage() {
             <h1 id="chat-title">Диалог</h1>
           </div>
           <div className={styles.headerActions}>
-            <span className={styles.secureLabel}>Защищённый чат</span>
             <a href="/login" className={styles.back}>Сменить профиль</a>
           </div>
         </header>
@@ -523,7 +522,6 @@ export default function ChatPage() {
               rows={1}
             />
             <div className={styles.composerMeta}>
-              <span>Enter — отправить · Shift + Enter — новая строка</span>
               <span>{draft.length.toLocaleString("ru-RU")} / 2 000</span>
             </div>
           </div>
