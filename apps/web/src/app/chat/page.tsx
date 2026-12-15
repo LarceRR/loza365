@@ -45,6 +45,7 @@ type ChatMessage = {
     sources?: Source[];
     confirmationCard?: ConfirmationCard;
     questionnaire?: Questionnaire;
+    proactive?: boolean;
     deliveryStatus?: "FAILED";
   } | null;
   assistantTask?: AssistantTask | null;
@@ -630,7 +631,7 @@ export default function ChatPage() {
               const previous = conversation.messages[index - 1];
               const showDate = !previous || !isSameDay(previous.sentAt, message.sentAt);
               const showSender = message.role !== "USER" && message.role !== "SYSTEM" && (!previous || previous.role !== message.role);
-              const isSystemNotice = message.role === "SYSTEM" && !message.meta?.questionnaire && message.meta?.deliveryStatus !== "FAILED";
+              const isSystemNotice = message.role === "SYSTEM" && message.meta?.deliveryStatus !== "FAILED";
               const hasResponse = conversation.messages.some((item) => item.role === "USER" && BigInt(item.sequence) > BigInt(message.sequence));
               const previousUserMessage = conversation.messages.slice(0, index).reverse().find((item) => item.role === "USER");
               return (
@@ -648,10 +649,10 @@ export default function ChatPage() {
                   message.role === "USER" ? styles.userMessage : "",
                   message.role === "ASSISTANT" ? styles.assistantMessage : "",
                   message.role === "MANAGER" ? styles.managerReply : "",
-                  message.role === "SYSTEM" && message.meta?.questionnaire ? styles.welcomeMessage : "",
+                  message.meta?.proactive ? styles.welcomeMessage : "",
                 ].filter(Boolean).join(" ")}
               >
-                {showSender && !(message.role === "SYSTEM" && message.meta?.questionnaire) && (
+                {showSender && !message.meta?.proactive && (
                   <div className={styles.messageMeta}>
                     <span className={styles.role}>{message.role === "MANAGER" ? "Менеджер" : "Ассистент"}</span>
                   </div>
