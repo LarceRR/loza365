@@ -200,7 +200,7 @@ export default function ChatPage() {
     conversationIdRef.current = result.id;
     messagesRef.current = nextMessages;
     setConversation({ ...result, messages: nextMessages });
-  }, [router]);  }, [router]);
+  }, [router]);
 
   useEffect(() => {
     let active = true;
