@@ -4,6 +4,7 @@ import { ConversationsRepository } from './conversations.repository.js';
 import { ConversationsGateway } from './conversations.gateway.js';
 import { HandoffService } from '../handoff/handoff.service.js';
 import { ToolRegistry } from '../assistant/tool-registry.js';
+import type { AssistantQuestionnaire } from '../assistant/assistant.types.js';
 
 type ActiveConversation = NonNullable<
   Awaited<ReturnType<ConversationsRepository['findActiveForProfile']>>
@@ -27,38 +28,53 @@ export class ConversationsService {
 
     let messages = conversation.messages;
     if (messages.length === 0) {
-      // The first touch uses the same questionnaire tool as model-generated
-      // clarification cards; this message is a prebuilt system greeting.
-      const result = await this.tools.execute(
-        { profileId: profile.profileId, conversationId: conversation.id },
-        'questionnaire',
-        JSON.stringify({
-          question: 'С чего начнём?',
-          selectionMode: 'single',
-          options: [
-            { id: 'photos', label: 'Проверить фото' },
-            { id: 'order', label: 'Статус заказа' },
-            { id: 'certificate', label: 'Сертификат' },
-            { id: 'manager', label: 'Связаться с менеджером' },
-          ],
-        }),
-      );
-      const data = result.data as {
-        status?: string;
-        questionnaire?: import('../assistant/assistant.types.js').AssistantQuestionnaire;
+      // Prepare the greeting and its choices without calling the language model.
+      // The regular questionnaire tool is still used so first-touch and
+      // model-generated choice cards share the same contract.
+      let questionnaire: AssistantQuestionnaire = {
+        id: `welcome-${conversation.id}`,
+        question: 'С чего начнём?',
+        selectionMode: 'single',
+        options: [
+          { id: 'photos', label: 'Проверить фото' },
+          { id: 'order', label: 'Статус заказа' },
+          { id: 'certificate', label: 'Сертификат' },
+          { id: 'manager', label: 'Связаться с менеджером' },
+        ],
       };
-      if (data.status === 'ready' && data.questionnaire) {
-        const welcome = await this.conversations.createWelcomeMessage(
-          conversation.id,
-          'Здравствуйте! Помогу разобраться с сертификатом, заказом или фотографиями.',
-          data.questionnaire,
+
+      try {
+        const result = await this.tools.execute(
+          { profileId: profile.profileId, conversationId: conversation.id },
+          'questionnaire',
+          JSON.stringify({
+            question: questionnaire.question,
+            selectionMode: questionnaire.selectionMode,
+            options: questionnaire.options,
+          }),
         );
-        messages = [welcome];
+        const data = result.data as {
+          status?: string;
+          questionnaire?: AssistantQuestionnaire;
+        };
+        if (data.status === 'ready' && data.questionnaire) {
+          questionnaire = data.questionnaire;
+        }
+      } catch {
+        // The deterministic welcome remains available even if tool setup fails.
       }
+
+      const welcome = await this.conversations.createWelcomeMessage(
+        conversation.id,
+        'Здравствуйте! Помогу разобраться с сертификатом, заказом или фотографиями.',
+        questionnaire,
+      );
+      messages = [welcome];
     }
 
     return {
       id: conversation.id,
+      profileId: profile.profileId,
       status: conversation.status,
       messages,
     };
