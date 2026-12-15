@@ -163,15 +163,6 @@
   background: var(--brand-wine-soft);
 }
 
-.systemMessage {
-  width: min(100%, 660px);
-  max-width: 100%;
-  align-self: center;
-  border-color: #ebe8df;
-  border-radius: 10px;
-  background: var(--brand-cream);
-}
-
 .messageMeta {
   display: flex;
   align-items: center;
@@ -891,14 +882,6 @@
   border-color: #e8e1d7;
   border-radius: 13px 13px 13px 4px;
   background: #fbf8f2;
-}
-.systemMessage {
-  align-self: flex-start;
-  width: min(100%, 660px);
-  max-width: 100%;
-  border-color: #ebe8df;
-  border-radius: 13px 13px 13px 4px;
-  background: var(--brand-cream);
 }
 .welcomeMessage {
   align-self: flex-start;
