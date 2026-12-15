@@ -364,9 +364,23 @@ export default function ManagerPage() {
                   </p>
                 </div>
                 <div className={styles.detailActions}>
-                  <span className={styles.status} data-status={detail.status}>
-                    {detail.status === "OPEN" ? "Новое" : detail.status === "IN_PROGRESS" ? "В работе" : "Закрыто"}
-                  </span>
+                  <select
+                    className={styles.statusSelect}
+                    value={detail.status}
+                    aria-label="Статус обращения"
+                    disabled={detail.status === "RESOLVED" || (detail.status === "IN_PROGRESS" && detail.assignedTo !== managerId)}
+                    onChange={(event) => {
+                      if (event.target.value === "IN_PROGRESS" && detail.status === "OPEN") {
+                        void claimTicket();
+                      } else if (event.target.value === "RESOLVED" && detail.status === "IN_PROGRESS" && detail.assignedTo === managerId) {
+                        void resolveTicket();
+                      }
+                    }}
+                  >
+                    <option value="OPEN">Новое</option>
+                    <option value="IN_PROGRESS">В работе</option>
+                    <option value="RESOLVED">Закрыто</option>
+                  </select>
                   {detail.status === "IN_PROGRESS" && detail.assignedTo === managerId && (
                     <button type="button" className={styles.closeTicket} onClick={() => void resolveTicket()}>
                       <CheckCircle2 size={15} aria-hidden="true" /> Закрыть
