@@ -91,7 +91,6 @@ export class ConversationsRepository {
     senderId: string;
     text: string;
     clientMessageId: string;
-    enqueueAssistant: boolean;
   }) {
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -115,15 +114,37 @@ export class ConversationsRepository {
           },
         });
 
-        // Lock the conversation row so a concurrent handoff cannot enqueue
-        // new assistant work after the mode has changed.
-        const activeConversation = input.enqueueAssistant
-          ? await tx.conversation.updateMany({
-              where: { id: input.conversationId, status: 'AI_ACTIVE' },
-              data: { status: 'AI_ACTIVE' },
-            })
-          : { count: 0 };
-        const task = activeConversation.count === 1
+        // Lock the current conversation mode inside this transaction. Never
+        // trust a status cached by the browser or a previous service read.
+        const aiActive = await tx.conversation.updateMany({
+          where: { id: input.conversationId, status: 'AI_ACTIVE' },
+          data: { status: 'AI_ACTIVE' },
+        });
+        const shouldQueueAssistant = aiActive.count === 1;
+
+        if (!shouldQueueAssistant) {
+          const waiting = await tx.conversation.updateMany({
+            where: {
+              id: input.conversationId,
+              status: 'WAITING_FOR_MANAGER',
+            },
+            data: { status: 'WAITING_FOR_MANAGER' },
+          });
+          if (waiting.count !== 1) {
+            const managerActive = await tx.conversation.updateMany({
+              where: {
+                id: input.conversationId,
+                status: 'MANAGER_ACTIVE',
+              },
+              data: { status: 'MANAGER_ACTIVE' },
+            });
+            if (managerActive.count !== 1) {
+              throw new ConflictException('Conversation is no longer active');
+            }
+          }
+        }
+
+        const task = shouldQueueAssistant
           ? await tx.assistantTask.create({
               data: {
                 conversationId: input.conversationId,

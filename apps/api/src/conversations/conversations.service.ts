@@ -94,7 +94,6 @@ export class ConversationsService {
       senderId: profile.profileId,
       text,
       clientMessageId,
-      enqueueAssistant: activeConversation.status === 'AI_ACTIVE',
     });
 
     if (!accepted.duplicate) {

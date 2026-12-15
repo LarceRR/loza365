@@ -1,0 +1,99 @@
+import { ConversationsRepository } from './conversations.repository.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+describe('ConversationsRepository.enqueueUserMessage', () => {
+  const input = {
+    conversationId: 'CHAT-1',
+    senderId: 'U1',
+    text: 'Нужна помощь',
+    clientMessageId: '00000000-0000-4000-8000-000000000001',
+  };
+
+  function createRepository(
+    conversationUpdates: { count: number }[],
+    task: unknown = null,
+  ) {
+    const tx = {
+      message: {
+        create: vi.fn().mockResolvedValue({
+          id: 'MESSAGE-1',
+          sequence: 1n,
+          role: 'USER',
+          text: input.text,
+          sentAt: new Date('2026-12-14T10:00:00.000Z'),
+          meta: null,
+        }),
+      },
+      conversation: {
+        updateMany: vi.fn().mockImplementation(async () => conversationUpdates.shift()),
+      },
+      assistantTask: {
+        create: vi.fn().mockResolvedValue(task),
+      },
+    };
+    const prisma = {
+      $transaction: vi.fn(async (callback: (transaction: unknown) => unknown) =>
+        callback(tx),
+      ),
+    };
+    return {
+      repository: new ConversationsRepository(prisma as unknown as PrismaService),
+      tx,
+    };
+  }
+
+  it('does not queue assistant work while waiting for a manager', async () => {
+    const { repository, tx } = createRepository([{ count: 0 }, { count: 1 }]);
+
+    const result = await repository.enqueueUserMessage(input);
+
+    expect(tx.conversation.updateMany).toHaveBeenNthCalledWith(1, {
+      where: { id: 'CHAT-1', status: 'AI_ACTIVE' },
+      data: { status: 'AI_ACTIVE' },
+    });
+    expect(tx.conversation.updateMany).toHaveBeenNthCalledWith(2, {
+      where: { id: 'CHAT-1', status: 'WAITING_FOR_MANAGER' },
+      data: { status: 'WAITING_FOR_MANAGER' },
+    });
+    expect(tx.assistantTask.create).not.toHaveBeenCalled();
+    expect(result.task).toBeNull();
+    expect(result.message.sequence).toBe('1');
+  });
+
+  it('queues assistant work only after locking an AI_ACTIVE conversation', async () => {
+    const task = {
+      id: 'TASK-1',
+      status: 'QUEUED',
+      attempts: 0,
+      maxAttempts: 3,
+      availableAt: new Date('2026-12-14T10:00:00.000Z'),
+      lastErrorCode: null,
+    };
+    const { repository, tx } = createRepository([{ count: 1 }], task);
+
+    const result = await repository.enqueueUserMessage(input);
+
+    expect(tx.conversation.updateMany).toHaveBeenCalledTimes(1);
+    expect(tx.assistantTask.create).toHaveBeenCalledWith({
+      data: { conversationId: 'CHAT-1', messageId: 'MESSAGE-1' },
+      select: {
+        id: true,
+        status: true,
+        attempts: true,
+        maxAttempts: true,
+        availableAt: true,
+        lastErrorCode: true,
+      },
+    });
+    expect(result.task).toEqual(task);
+  });
+
+  it('rolls back a message if the conversation has already been closed', async () => {
+    const { repository, tx } = createRepository([{ count: 0 }, { count: 0 }, { count: 0 }]);
+
+    await expect(repository.enqueueUserMessage(input)).rejects.toThrow(
+      'Conversation is no longer active',
+    );
+    expect(tx.assistantTask.create).not.toHaveBeenCalled();
+  });
+});

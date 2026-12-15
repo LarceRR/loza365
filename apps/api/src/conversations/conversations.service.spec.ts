@@ -42,7 +42,6 @@ describe('ConversationsService', () => {
       senderId: 'U6',
       text: 'Нужна помощь',
       clientMessageId: '00000000-0000-4000-8000-000000000001',
-      enqueueAssistant: true,
     });
     expect(result).toMatchObject({
       accepted: true,
@@ -118,9 +117,12 @@ describe('ConversationsService', () => {
       .get(ConversationsService)
       .send(profile, 'Менеджер, помогите', '00000000-0000-4000-8000-000000000002');
 
-    expect(repository.enqueueUserMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ enqueueAssistant: false }),
-    );
+    expect(repository.enqueueUserMessage).toHaveBeenCalledWith({
+      conversationId: 'CHAT-52',
+      senderId: 'U6',
+      text: 'Менеджер, помогите',
+      clientMessageId: '00000000-0000-4000-8000-000000000002',
+    });
     expect(result.task).toBeNull();
     await module.close();
   });
