@@ -52,7 +52,9 @@ type ChatMessage = {
 type SessionUser = { profileId: string; fullName: string; role: "CLIENT" | "MANAGER" };
 type Conversation = {
   id: string;
-  profileId: string;
+  // Optional for compatibility with an API process that has not restarted
+  // after the latest deployment. The API still scopes the query by session.
+  profileId?: string;
   status: "AI_ACTIVE" | "WAITING_FOR_MANAGER" | "MANAGER_ACTIVE";
   messages: ChatMessage[];
 };
@@ -214,15 +216,15 @@ export default function ChatPage() {
     if (!response.ok) throw new Error("Не удалось загрузить диалог.");
     const result = await response.json() as Conversation;
     if (requestId !== loadRequestRef.current) return;
-    if (result.profileId !== nextProfileId) {
-      // The session cookie changed between /auth/me and /chat/conversation.
-      // Never render messages returned for a different account.
+    if (result.profileId && result.profileId !== nextProfileId) {
+      // The session changed between /auth/me and /chat/conversation.
+      // Fail closed, but never reload automatically: that could create an
+      // endless reload loop while the cookie or API process is being updated.
       messagesRef.current = [];
       conversationIdRef.current = null;
       requestRef.current = null;
       setConversation(null);
-      setError("Профиль изменился. Перезагружаем переписку…");
-      window.location.reload();
+      setError("Профиль изменился во время загрузки. Войдите в нужный аккаунт ещё раз.");
       return;
     }
 
