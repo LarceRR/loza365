@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
@@ -22,7 +21,6 @@ type TestProfile = {
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [profiles, setProfiles] = useState<TestProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [pendingProfile, setPendingProfile] = useState<string | null>(null);
@@ -66,7 +64,7 @@ export default function LoginPage() {
       const result = await response.json() as {
         user: { role: "CLIENT" | "MANAGER" };
       };
-      router.replace(result.user.role === "MANAGER" ? "/manager" : "/chat");
+      window.location.replace(result.user.role === "MANAGER" ? "/manager" : "/chat");
     } catch (reason) {
       setError(reason instanceof Error
         ? reason.message
