@@ -612,7 +612,7 @@
   gap: 8px;
   padding: 0 13px;
   border: 1px solid var(--brand-wine);
-  border-radius: 9px;
+  border-radius: 50px;
   background: var(--brand-wine);
   color: #fff;
   font: inherit;
@@ -753,13 +753,6 @@
   margin: 5px 0 1px;
   color: #9a9188;
   font-size: 10px;
-}
-.dayDivider::before,
-.dayDivider::after {
-  width: min(70px, 14%);
-  height: 1px;
-  background: var(--brand-border-soft);
-  content: "";
 }
 .questionnaire {
   display: grid;
