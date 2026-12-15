@@ -136,7 +136,6 @@ export default function ChatPage() {
   const [requestingManager, setRequestingManager] = useState(false);
   const [error, setError] = useState("");
   const [actingOnChange, setActingOnChange] = useState<string | null>(null);
-  const [realtimeConnected, setRealtimeConnected] = useState(false);
   const [connectionIssue, setConnectionIssue] = useState(false);
   const [questionnaireSelections, setQuestionnaireSelections] = useState<Record<string, string[]>>({});
   const messagesRef = useRef<ChatMessage[]>([]);
@@ -262,18 +261,15 @@ export default function ChatPage() {
       if (event.conversationId === conversationIdRef.current) applyTaskUpdate(event.task);
     };
     const onConnect = () => {
-      setRealtimeConnected(true);
       setConnectionIssue(false);
       void loadConversation().catch(() => {
         // A later reconnect performs another authoritative REST synchronization.
       });
     };
     const onDisconnect = () => {
-      setRealtimeConnected(false);
       setConnectionIssue(true);
     };
     const onConnectError = () => {
-      setRealtimeConnected(false);
       setConnectionIssue(true);
     };
 
@@ -290,7 +286,6 @@ export default function ChatPage() {
       socket.off("disconnect", onDisconnect);
       socket.off("connect_error", onConnectError);
       socket.disconnect();
-      setRealtimeConnected(false);
     };
   }, [conversation?.id, applyMessages, applyTaskUpdate, loadConversation]);
 
