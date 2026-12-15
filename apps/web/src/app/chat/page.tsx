@@ -77,7 +77,7 @@ const welcomeActions = [
 ] as const;
 
 function renderInlineMarkdown(value: string): ReactNode {
-  const pattern = /(\\*\\*[^*\\n]+?\\*\\*|__[^_\\n]+?__|\`[^\`\\n]+\`|\\*[^*\\n]+?\\*|_[^_\\n]+?_)/g;
+  const pattern = /(\*\*[^*\n]+?\*\*|__[^_\n]+?__|`[^`\n]+`|\*[^*\n]+?\*|_[^_\n]+?_)/g;
   const nodes: ReactNode[] = [];
   let cursor = 0;
   let index = 0;
@@ -103,7 +103,7 @@ function renderInlineMarkdown(value: string): ReactNode {
 }
 
 function renderMessageText(value: string): ReactNode {
-  return value.split("\\n").map((line, index) => (
+  return value.split("\n").map((line, index) => (
     <Fragment key={index}>
       {index > 0 && <br />}
       {renderInlineMarkdown(line)}
