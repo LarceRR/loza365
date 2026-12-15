@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { ConversationsRepository } from './conversations.repository.js';
 import { ConversationsService } from './conversations.service.js';
 import { ConversationsGateway } from './conversations.gateway.js';
+import { HandoffService } from '../handoff/handoff.service.js';
 
 describe('ConversationsService', () => {
   const profile = {
@@ -49,6 +50,46 @@ describe('ConversationsService', () => {
       messages: [{ id: 'message-1' }],
     });
     await module.close();
+  });
+
+  it('creates a manager ticket when the client explicitly requests a manager', async () => {
+    const handoff = {
+      requestFromClient: vi.fn().mockResolvedValue({
+        created: true,
+        ticket: { id: 'ticket-1', number: 53, status: 'OPEN' },
+        message: { id: 'handoff-message', role: 'SYSTEM' },
+      }),
+    };
+    const realtime = { publishMessage: vi.fn(), publishTask: vi.fn() };
+    const repository = {
+      findActiveForProfile: vi.fn().mockResolvedValue({
+        id: 'CHAT-1',
+        status: 'AI_ACTIVE',
+        messages: [],
+      }),
+    };
+    const service = new ConversationsService(
+      repository as unknown as ConversationsRepository,
+      realtime as unknown as ConversationsGateway,
+      handoff as unknown as HandoffService,
+    );
+
+    const result = await service.requestManager(profile);
+
+    expect(handoff.requestFromClient).toHaveBeenCalledWith({
+      profileId: 'U6',
+      conversationId: 'CHAT-1',
+    });
+    expect(realtime.publishMessage).toHaveBeenCalledWith('CHAT-1', {
+      id: 'handoff-message',
+      role: 'SYSTEM',
+    });
+    expect(result).toEqual({
+      conversationId: 'CHAT-1',
+      status: 'WAITING_FOR_MANAGER',
+      created: true,
+      ticketNumber: 53,
+    });
   });
 
   it('stores the message without queueing the assistant in manager mode', async () => {
