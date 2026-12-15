@@ -840,3 +840,14 @@
   .questionnaireOptions { grid-template-columns: 1fr; }
   .message { max-width: 94%; }
 }
+
+
+.deliveryState {
+  color: #8f8980;
+  font-size: 9px;
+  white-space: nowrap;
+}
+.deliveryState[data-failed="true"] {
+  color: var(--brand-wine);
+  font-weight: 700;
+}
