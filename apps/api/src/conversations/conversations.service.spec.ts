@@ -12,6 +12,69 @@ describe('ConversationsService', () => {
     role: 'CLIENT' as const,
   };
 
+  it('creates a prebuilt welcome questionnaire for a new conversation', async () => {
+    const questionnaire = {
+      id: 'welcome-question',
+      question: 'С чего начнём?',
+      selectionMode: 'single' as const,
+      options: [
+        { id: 'photos', label: 'Проверить фото' },
+        { id: 'order', label: 'Статус заказа' },
+        { id: 'certificate', label: 'Сертификат' },
+        { id: 'manager', label: 'Связаться с менеджером' },
+      ],
+    };
+    const welcome = {
+      id: 'CHAT-99',
+      role: 'SYSTEM',
+      text: 'Здравствуйте! Помогу разобраться с сертификатом, заказом или фотографиями.',
+      meta: { questionnaire },
+    };
+    const repository = {
+      findActiveForProfile: vi.fn().mockResolvedValue({
+        id: 'CHAT-99',
+        status: 'AI_ACTIVE',
+        messages: [],
+      }),
+      createWelcomeMessage: vi.fn().mockResolvedValue(welcome),
+    };
+    const tools = {
+      execute: vi.fn().mockResolvedValue({
+        data: { status: 'ready', questionnaire },
+      }),
+    };
+    const service = new ConversationsService(
+      repository as unknown as ConversationsRepository,
+      { publishMessage: vi.fn(), publishTask: vi.fn() } as unknown as ConversationsGateway,
+      { requestFromClient: vi.fn() } as unknown as HandoffService,
+      tools as unknown as ToolRegistry,
+    );
+
+    const result = await service.getCurrent(profile);
+
+    expect(tools.execute).toHaveBeenCalledWith(
+      { profileId: 'U6', conversationId: 'CHAT-99' },
+      'questionnaire',
+      expect.any(String),
+    );
+    expect(JSON.parse(tools.execute.mock.calls[0][2])).toMatchObject({
+      question: 'С чего начнём?',
+      selectionMode: 'single',
+      options: [
+        { id: 'photos', label: 'Проверить фото' },
+        { id: 'order', label: 'Статус заказа' },
+        { id: 'certificate', label: 'Сертификат' },
+        { id: 'manager', label: 'Связаться с менеджером' },
+      ],
+    });
+    expect(repository.createWelcomeMessage).toHaveBeenCalledWith(
+      'CHAT-99',
+      welcome.text,
+      questionnaire,
+    );
+    expect(result.messages).toEqual([welcome]);
+  });
+
   it('accepts a user message and queues AI work without waiting for the model', async () => {
     const repository = {
       findActiveForProfile: vi.fn().mockResolvedValue({
