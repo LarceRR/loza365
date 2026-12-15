@@ -487,3 +487,162 @@
   .managerHeaderIdentity { flex: 1 1 100%; justify-content: space-between; }
   .header > :last-child { margin-left: auto; }
 }
+
+
+/* Queue-first manager workspace. */
+.workspace { grid-template-columns: minmax(290px, 390px) minmax(0, 1fr); }
+.queueControls {
+  display: grid;
+  gap: 10px;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--brand-border-soft);
+}
+.queueTabs { display: flex; gap: 4px; }
+.queueTab,
+.queueTabActive {
+  min-height: 30px;
+  flex: 1;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--brand-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.queueTabActive {
+  border-color: var(--brand-border);
+  background: var(--brand-cream);
+  color: var(--brand-wine);
+}
+.queueTab:focus-visible,
+.queueTabActive:focus-visible {
+  outline: 2px solid var(--brand-wine);
+  outline-offset: 2px;
+}
+.queueSearch {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--brand-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: 11px;
+}
+.ticket { gap: 7px; padding: 12px; }
+.ticketTop strong { color: var(--brand-ink); font-size: 12px; font-weight: 700; }
+.ticketTop time { color: var(--brand-muted); font-size: 10px; white-space: nowrap; }
+.ticketTitle { font-size: 12px; }
+.ticketPreview {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--brand-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.ticketBottom { justify-content: flex-start; gap: 8px; }
+.ticketBottom > span:nth-child(2) { color: #a39a91; font-size: 10px; }
+.ticketStatus {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c18b53;
+}
+.ticketStatus[data-status="IN_PROGRESS"] { background: var(--brand-wine); }
+.urgentTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  color: var(--brand-wine);
+  font-size: 10px;
+  font-weight: 700;
+}
+.unassigned { margin-left: auto; color: var(--brand-muted); font-size: 10px; }
+.detailHeader { align-items: center; }
+.detailIdentity { min-width: 0; }
+.detailIdentity h2 {
+  margin: 0;
+  color: var(--brand-ink);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.clientLine { line-height: 1.45; }
+.detailActions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+.closeTicket {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--brand-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--brand-wine);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.closeTicket:focus-visible { outline: 2px solid var(--brand-wine); outline-offset: 2px; }
+.summaryDetails {
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--brand-border-soft);
+  background: #fbf9f5;
+  color: var(--brand-muted);
+  font-size: 11px;
+}
+.summaryDetails summary { color: var(--brand-wine); font-weight: 700; cursor: pointer; }
+.summaryDetails ul { display: grid; gap: 4px; margin: 9px 0 0; padding-left: 16px; }
+.summaryDetails p { margin-top: 8px; line-height: 1.5; }
+.dayDivider {
+  align-self: center;
+  margin: 4px 0;
+  color: #9a9188;
+  font-size: 10px;
+}
+.message { max-width: min(84%, 760px); }
+.assistantMessage {
+  align-self: flex-end;
+  border-color: #e5c8cd;
+  border-radius: 11px 11px 4px 11px;
+  background: #f7ecee;
+}
+.clientMessage { align-self: flex-start; }
+.systemMessage { align-self: center; }
+.messageMeta { justify-content: space-between; }
+.quickReplies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px 22px 0;
+}
+.quickReplies button {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--brand-border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--brand-muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.quickReplies button:hover { border-color: var(--brand-wine); color: var(--brand-wine); }
+.composer textarea { resize: none; }
+@media(max-width:800px) {
+  .detailHeader { flex-direction: row; align-items: flex-start; }
+  .detailActions { flex-wrap: wrap; justify-content: flex-end; }
+}
+@media(max-width:520px) {
+  .detailHeader { flex-direction: column; }
+  .detailActions { width: 100%; justify-content: space-between; }
+  .quickReplies { padding-inline: 14px; }
+}
