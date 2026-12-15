@@ -4,8 +4,8 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, ClipboardList, Hand, MessageCircle, Send, UserRound } from "lucide-react";
-import { AccountControl } from "../../components/account-control.js";
-import { BrandLockup } from "../../components/brand-lockup.js";
+import { AccountControl } from "../../components/account-control";
+import { BrandLockup } from "../../components/brand-lockup";
 import styles from "./page.module.css";
 
 type SessionUser = { profileId: string; fullName: string; role: "CLIENT" | "MANAGER" };

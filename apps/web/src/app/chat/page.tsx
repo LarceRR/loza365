@@ -5,7 +5,7 @@ import type { FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
 import { ArrowUpRight, Headset, MessageCircle } from "lucide-react";
-import { AccountControl } from "../../components/account-control.js";
+import { AccountControl } from "../../components/account-control";
 import styles from "./page.module.css";
 
 type Source = { type: "kb" | "db"; ref: string; title: string };
