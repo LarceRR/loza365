@@ -85,24 +85,11 @@ export default function LoginPage() {
         </header>
 
         <div className={styles.content}>
-          <section className={styles.intro} aria-labelledby="intro-title">
-            <p className={styles.kicker}>LOZA365 · ТАМАНЬ</p>
-            <h1 id="intro-title">Твоя лоза. Твоя история. Твой год.</h1>
-            <p className={styles.introText}>
-              Выберите демонстрационный профиль, чтобы проверить клиентский чат,
-              работу ассистента и очередь менеджера.
-            </p>
-            <div className={styles.assurance}>
-              <ShieldCheck size={18} strokeWidth={1.7} aria-hidden="true" />
-              <span>Профили и данные используются только для проверки сценариев.</span>
-            </div>
-          </section>
-
           <section className={styles.selector} aria-labelledby="login-title">
             <div className={styles.selectorHeading}>
               <p className={styles.selectorEyebrow}>ВХОД В СИСТЕМУ</p>
               <h2 id="login-title">Выберите профиль</h2>
-              <p>Доступные роли и тестовые аккаунты.</p>
+              <p>Выберите, под каким профилем открыть тестовую среду.</p>
             </div>
 
             {error && (
