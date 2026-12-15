@@ -1,9 +1,9 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { FormEvent, KeyboardEvent } from "react";
+import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, ClipboardList, Hand, MessageCircle, Send, UserRound } from "lucide-react";
+import { AlertCircle, CheckCheck, CheckCircle2, ClipboardList, Hand, MessageCircle, Send, UserRound } from "lucide-react";
 import { AccountControl } from "../../components/account-control";
 import { BrandLockup } from "../../components/brand-lockup";
 import styles from "./page.module.css";
@@ -62,6 +62,7 @@ export default function ManagerPage() {
   const [error, setError] = useState("");
   const messageRequestRef = useRef<{ id: string; text: string; ticketId: string } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
 
   const loadQueue = useCallback(async () => {
     const response = await fetch(apiUrl + "/manager/tickets", {
@@ -224,6 +225,7 @@ export default function ManagerPage() {
         ? "Сначала возьмите обращение в работу."
         : "Не удалось отправить сообщение.");
       setDraft("");
+      if (composerRef.current) composerRef.current.style.height = "52px";
       messageRequestRef.current = null;
       await Promise.all([loadQueue(), loadTicket(detail.id)]);
     } catch (reason) {
@@ -401,26 +403,44 @@ export default function ManagerPage() {
                 {detail.conversation.messages.map((message, index) => {
                   const previous = detail.conversation.messages[index - 1];
                   const showDate = !previous || !isSameDay(previous.sentAt, message.sentAt);
-                  const showSender = !previous || previous.role !== message.role;
+                  const showSender = message.role !== "USER" && message.role !== "SYSTEM"
+                    && (!previous || previous.role !== message.role);
+                  const isSystemNotice = message.role === "SYSTEM";
                   return (
                   <Fragment key={message.id}>
                     {showDate && <div className={styles.dayDivider}>{formatDayLabel(message.sentAt)}</div>}
 
-                  <article
-                    className={[
-                      styles.message,
-                      message.role === "USER" ? styles.clientMessage : "",
-                      message.role === "MANAGER" ? styles.managerMessage : "",
-                      message.role === "SYSTEM" ? styles.systemMessage : "",
-                      message.role === "ASSISTANT" ? styles.assistantMessage : "",
-                    ].filter(Boolean).join(" ")}
-                  >
-                    <div className={styles.messageMeta}>
-                      {showSender && message.role !== "USER" && <strong>{message.role === "MANAGER" ? message.sender?.fullName ?? "Менеджер" : message.role === "SYSTEM" ? "Поддержка" : "Ассистент"}</strong>}
-                      <time>{formatClockTime(message.sentAt)}</time>
-                    </div>
-                    <p>{message.text}</p>
-                  </article>
+                    {isSystemNotice ? (
+                      <div className={styles.systemNotice} role="note">
+                        {renderMessageText(message.text)}
+                      </div>
+                    ) : (
+                      <article
+                        className={[
+                          styles.message,
+                          message.role === "USER" ? styles.clientMessage : "",
+                          message.role === "MANAGER" ? styles.managerMessage : "",
+                          message.role === "ASSISTANT" ? styles.assistantMessage : "",
+                        ].filter(Boolean).join(" ")}
+                      >
+                        {showSender && (
+                          <div className={styles.messageMeta}>
+                            <strong>{message.role === "MANAGER" ? message.sender?.fullName ?? "Менеджер" : "Ассистент"}</strong>
+                          </div>
+                        )}
+                        <p>{renderMessageText(message.text)}</p>
+                        <div className={styles.messageFooter}>
+                          <time className={styles.messageTime} dateTime={message.sentAt}>
+                            {formatClockTime(message.sentAt)}
+                          </time>
+                          {message.role === "MANAGER" && (
+                            <span className={styles.deliveryState} aria-label="Отправлено" title="Отправлено">
+                              <CheckCheck size={11} strokeWidth={2.1} aria-hidden="true" />
+                            </span>
+                          )}
+                        </div>
+                      </article>
+                    )}
                   </Fragment>
                   );
                 })}
@@ -444,15 +464,30 @@ export default function ManagerPage() {
                   </div>
                   <form className={styles.composer} onSubmit={sendMessage}>
                     <textarea
+                      ref={composerRef}
                       value={draft}
-                      onChange={(event) => setDraft(event.target.value)}
+                      onChange={(event) => {
+                        const target = event.currentTarget;
+                        setDraft(target.value);
+                        target.style.height = "52px";
+                        target.style.height = `${Math.min(Math.max(target.scrollHeight, 52), 180)}px`;
+                      }}
                       placeholder="Ответить клиенту…"
+                      aria-label="Ответить клиенту"
                       maxLength={2_000}
-                      rows={2}
+                      rows={1}
                       onKeyDown={handleComposerKeyDown}
                     />
-                    <button className={styles.primary} type="submit" disabled={!draft.trim() || sending}>
-                      {sending ? "Отправляем…" : <><Send size={15} aria-hidden="true" /> Отправить</>}
+                    <button
+                      className={`${styles.primary} ${styles.composerSendButton}`}
+                      type="submit"
+                      disabled={!draft.trim() || sending}
+                      aria-label={sending ? "Отправляем сообщение" : "Отправить сообщение"}
+                      title={sending ? "Отправляем сообщение" : "Отправить сообщение"}
+                    >
+                      {sending
+                        ? <span className={styles.composerSpinner} aria-hidden="true" />
+                        : <Send size={19} strokeWidth={1.9} aria-hidden="true" />}
                     </button>
                   </form>
                 </>
@@ -470,6 +505,41 @@ export default function ManagerPage() {
       </div>
     </main>
   );
+}
+
+function renderInlineMarkdown(value: string): ReactNode {
+  const pattern = /(\\*\\*[^*\\n]+?\\*\\*|__[^_\\n]+?__|`[^`\\n]+`|\\*[^*\\n]+?\\*|_[^_\\n]+?_)/g;
+  const nodes: ReactNode[] = [];
+  let cursor = 0;
+  let index = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(value)) !== null) {
+    if (match.index > cursor) nodes.push(value.slice(cursor, match.index));
+    const token = match[0];
+    const key = `inline-${index++}`;
+
+    if (token.startsWith("**") || token.startsWith("__")) {
+      nodes.push(<strong key={key}>{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith("`")) {
+      nodes.push(<code key={key} className={styles.inlineCode}>{token.slice(1, -1)}</code>);
+    } else {
+      nodes.push(<em key={key}>{token.slice(1, -1)}</em>);
+    }
+    cursor = match.index + token.length;
+  }
+
+  if (cursor < value.length) nodes.push(value.slice(cursor));
+  return <>{nodes}</>;
+}
+
+function renderMessageText(value: string): ReactNode {
+  return value.split("\\n").map((line, index) => (
+    <Fragment key={index}>
+      {index > 0 && <br />}
+      {renderInlineMarkdown(line)}
+    </Fragment>
+  ));
 }
 
 function isSameDay(left: string, right: string) {
