@@ -5,7 +5,7 @@ import styles from "./account-control.module.css";
 
 type AccountControlProps = {
   fullName: string;
-  role: "CLIENT" | "MANAGER";
+  role?: "CLIENT" | "MANAGER";
   onSignOut: () => void;
   signingOut?: boolean;
 };
