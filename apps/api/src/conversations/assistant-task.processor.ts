@@ -3,10 +3,12 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { AssistantOrchestrator } from '../assistant/assistant-orchestrator.js';
 import { ConversationsRepository } from './conversations.repository.js';
 import { ConversationsGateway } from './conversations.gateway.js';
+import { HandoffService } from '../handoff/handoff.service.js';
 
 const POLL_INTERVAL_MS = 750;
 const BASE_RETRY_DELAY_MS = 2_000;
@@ -23,6 +25,7 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
     private readonly conversations: ConversationsRepository,
     private readonly assistant: AssistantOrchestrator,
     private readonly realtime: ConversationsGateway,
+    @Optional() private readonly handoff?: HandoffService,
   ) {}
 
   onModuleInit() {
@@ -51,6 +54,9 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
         if (failed) {
           if (failed.message) this.realtime.publishMessage(task.conversationId, failed.message);
           this.realtime.publishTask(task.conversationId, failed.task);
+          if (failed.task.status === 'FAILED') {
+            await this.createProviderFailureHandoff(task);
+          }
         }
         return;
       }
@@ -92,6 +98,9 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
             // Deliver the final assistant bubble before hiding the typing indicator.
             if (failed.message) this.realtime.publishMessage(task.conversationId, failed.message);
             this.realtime.publishTask(task.conversationId, failed.task);
+            if (failed.task.status === 'FAILED') {
+              await this.createProviderFailureHandoff(task);
+            }
           }
         } catch {
           this.logger.error('Failed to update assistant task after provider error');
@@ -106,6 +115,28 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
       }
     } finally {
       this.running = false;
+    }
+  }
+
+  private async createProviderFailureHandoff(task: NonNullable<Awaited<ReturnType<ConversationsRepository['claimNextAssistantTask']>>>) {
+    if (!this.handoff) return;
+    try {
+      const result = await this.handoff.requestFromSystem({
+        profileId: task.profileId,
+        conversationId: task.conversationId,
+        summary: 'Ассистент временно недоступен',
+        facts: [
+          'Ассистент не смог подготовить ответ после повторных попыток.',
+          'Сообщение клиента сохранено в диалоге.',
+        ],
+        openQuestion: 'Проверить доступность ассистента и ответить клиенту.',
+        priority: 'URGENT',
+      });
+      if (result.message) {
+        this.realtime.publishMessage(task.conversationId, result.message);
+      }
+    } catch {
+      this.logger.error('Failed to create a manager ticket after assistant failure');
     }
   }
 }

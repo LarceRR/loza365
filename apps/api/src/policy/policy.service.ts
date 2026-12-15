@@ -82,7 +82,7 @@ export class PolicyService {
 
   canViewPhotos(
     profile: PolicyProfile,
-    certificate: PolicyCertificate,
+    certificate: Pick<PolicyCertificate, 'ownerships'>,
     now: Date,
   ): PolicyDecision {
     if (

@@ -28,6 +28,7 @@ describe('ConversationsService', () => {
         ConversationsService,
         { provide: ConversationsRepository, useValue: repository },
         { provide: ConversationsGateway, useValue: { publishMessage: vi.fn(), publishTask: vi.fn() } },
+        { provide: HandoffService, useValue: { requestFromClient: vi.fn() } },
       ],
     }).compile();
 
@@ -68,6 +69,7 @@ describe('ConversationsService', () => {
         ConversationsService,
         { provide: ConversationsRepository, useValue: repository },
         { provide: ConversationsGateway, useValue: { publishMessage: vi.fn(), publishTask: vi.fn() } },
+        { provide: HandoffService, useValue: { requestFromClient: vi.fn() } },
       ],
     }).compile();
 

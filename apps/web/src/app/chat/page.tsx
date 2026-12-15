@@ -104,6 +104,7 @@ export default function ChatPage() {
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [requestingManager, setRequestingManager] = useState(false);
   const [error, setError] = useState("");
   const [actingOnChange, setActingOnChange] = useState<string | null>(null);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
@@ -150,6 +151,16 @@ export default function ChatPage() {
       });
     return () => { active = false; };
   }, [loadConversation]);
+
+  useEffect(() => {
+    if (!conversation?.id) return;
+    const interval = window.setInterval(() => {
+      void loadConversation().catch(() => {
+        // Keep the last known conversation visible during a temporary network issue.
+      });
+    }, 3_000);
+    return () => window.clearInterval(interval);
+  }, [conversation?.id, loadConversation]);
 
   const applyTaskUpdate = useCallback((task: AssistantTask) => {
     let changed = false;
@@ -276,6 +287,28 @@ export default function ChatPage() {
     }
   }
 
+  async function requestManager() {
+    if (requestingManager || conversation?.status !== 'AI_ACTIVE') return;
+    setRequestingManager(true);
+    setError('');
+    try {
+      const response = await fetch(`${apiUrl}/chat/handoff`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (response.status === 401) {
+        router.replace('/login');
+        return;
+      }
+      if (!response.ok) throw new Error('Не удалось передать диалог менеджеру. Попробуйте ещё раз.');
+      await loadConversation();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Не удалось передать диалог менеджеру.');
+    } finally {
+      setRequestingManager(false);
+    }
+  }
+
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = draft.trim();
@@ -356,7 +389,7 @@ export default function ChatPage() {
         {conversation && (
           <div className={styles.conversationBar}>
             <span className={styles.statusDot} />
-            <span>{conversation.status === "AI_ACTIVE" ? "Виртуальный ассистент" : "Поддержка менеджера"}</span>
+            <span>{conversation.status === "AI_ACTIVE" ? "Ассистент отвечает" : conversation.status === "WAITING_FOR_MANAGER" ? "Ожидает менеджера" : "Менеджер отвечает"}</span>
             <span className={styles.conversationHint}>Обычно отвечаем быстро</span>
             <span className={styles.connectionState} data-connected={realtimeConnected}>{realtimeConnected ? "Онлайн" : "Подключение…"}</span>
           </div>
@@ -448,7 +481,7 @@ export default function ChatPage() {
               <p>Напишите вопрос о заказе, сертификате или услуге.</p>
             </div>
           )}
-          {conversation?.messages.some(
+          {conversation?.status === "AI_ACTIVE" && conversation.messages.some(
             (message) =>
               message.role === "USER" &&
               message.assistantTask &&
@@ -468,6 +501,13 @@ export default function ChatPage() {
           <div ref={messagesEndRef} />
         </div>
 
+        <div className={styles.managerRequest}>
+          {conversation?.status === 'AI_ACTIVE' && (
+            <button type="button" onClick={() => void requestManager()} disabled={requestingManager || loading || sending}>
+              {requestingManager ? 'Передаём менеджеру…' : 'Позвать менеджера'}
+            </button>
+          )}
+        </div>
         <form className={styles.composer} onSubmit={sendMessage}>
           <div className={styles.composerField}>
             <label className={styles.srOnly} htmlFor="chat-message">Сообщение</label>

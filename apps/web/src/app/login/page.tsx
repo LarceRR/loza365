@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import styles from "./page.module.css";
 
 type TestProfile = {
@@ -14,6 +15,7 @@ type CurrentUser = Omit<TestProfile, "id"> & { profileId: string };
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [profiles, setProfiles] = useState<TestProfile[]>([]);
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,6 +63,7 @@ export default function LoginPage() {
       if (!response.ok) throw new Error("Не удалось войти под этим профилем.");
       const result = (await response.json()) as { user: CurrentUser };
       setUser(result.user);
+      router.replace(result.user.role === "MANAGER" ? "/manager" : "/chat");
     } catch (reason) {
       setError(
         reason instanceof Error

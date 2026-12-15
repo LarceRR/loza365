@@ -4,6 +4,8 @@ import { CertificatesService } from '../../certificates/certificates.service.js'
 import { ChangeRequestsService } from '../../change-requests/change-requests.service.js';
 import { KnowledgeService } from '../../knowledge/knowledge.service.js';
 import { OrdersService } from '../../orders/orders.service.js';
+import { PhotosService } from '../../photos/photos.service.js';
+import { HandoffService } from '../../handoff/handoff.service.js';
 import { defineAssistantTool } from '../assistant.types.js';
 import type { AssistantTool } from '../assistant.types.js';
 
@@ -28,8 +30,17 @@ const orderStatusSchema = z
       Boolean(orderNumber) !== Boolean(certificateNumber),
   );
 const certificateSchema = z
-  .object({ certificateNumber: z.string().min(1).max(50) })
+  .object({ certificateNumber: z.string().trim().min(1).max(50) })
   .strict();
+const photoDiagnosticsSchema = z
+  .object({ certificateNumber: z.string().trim().min(1).max(50) })
+  .strict();
+const handoffSchema = z.object({
+  summary: z.string().trim().min(5).max(500),
+  verifiedFacts: z.array(z.string().trim().min(1).max(500)).max(10),
+  openQuestion: z.string().trim().min(5).max(500),
+  priority: z.enum(['NORMAL', 'URGENT']).optional(),
+}).strict();
 const profileNameChangeSchema = z
   .object({ newFullName: z.string().min(2).max(100) })
   .strict();
@@ -47,6 +58,8 @@ export class AssistantTools {
     private readonly certificates: CertificatesService,
     private readonly orders: OrdersService,
     private readonly changes: ChangeRequestsService,
+    private readonly photos: PhotosService,
+    private readonly handoff: HandoffService,
   ) {}
 
   all(): AssistantTool[] {
@@ -150,6 +163,45 @@ export class AssistantTools {
                 : [],
           };
         },
+      }),
+      defineAssistantTool({
+        name: 'get_photo_diagnostics',
+        description:
+          'Diagnose all photo and delivery records for a certificate. Use when the customer asks why a photo has not arrived, is missing, or has different statuses across the cabinet and Telegram. The server checks ownership before reading photo records. If facts conflict or delivery status is unknown, the tool creates or reuses a manager ticket and returns its ticket number. Never claim a handoff unless this tool returns a handoff object.',
+        schema: photoDiagnosticsSchema,
+        execute: async (context, { certificateNumber }) => {
+          const result = await this.photos.getDiagnostics({
+            profileId: context.profileId,
+            conversationId: context.conversationId,
+            certificateNumber,
+          });
+          return {
+            data: result,
+            sources:
+              'error' in result
+                ? []
+                : [{
+                    type: 'db' as const,
+                    ref: result.certificateNumber,
+                    title: 'Диагностика фото сертификата ' + result.certificateNumber,
+                  }],
+          };
+        },
+      }),
+      defineAssistantTool({
+        name: 'create_handoff',
+        description: 'Create a support ticket and transfer this conversation to a manager when the customer explicitly asks for a human, facts conflict, or the issue cannot safely be resolved. Include only facts already verified by tools. Tell the customer it was transferred only when created is true.',
+        schema: handoffSchema,
+        execute: async (context, input) => ({
+          data: await this.handoff.requestFromAssistant({
+            profileId: context.profileId,
+            conversationId: context.conversationId,
+            summary: input.summary,
+            facts: input.verifiedFacts,
+            openQuestion: input.openQuestion,
+            priority: input.priority,
+          }),
+        }),
       }),
       defineAssistantTool({
         name: 'propose_profile_name_change',

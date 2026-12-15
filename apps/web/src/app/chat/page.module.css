@@ -488,3 +488,32 @@
   .composerMeta span:first-child { max-width: 72%; }
   .conversationHint { display: none; }
 }
+
+.managerRequest {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+.managerRequest button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #dfe5da;
+  border-radius: 8px;
+  background: #fff;
+  color: #64765c;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.managerRequest button:hover:not(:disabled) {
+  border-color: #b7c5ad;
+  background: #f7f9f5;
+}
+
+.managerRequest button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}

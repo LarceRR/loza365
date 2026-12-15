@@ -11,6 +11,7 @@ import { OrdersModule } from './orders/orders.module.js';
 import { PolicyModule } from './policy/policy.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
 import { ConversationsModule } from './conversations/conversations.module.js';
+import { HandoffModule } from './handoff/handoff.module.js';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { ConversationsModule } from './conversations/conversations.module.js';
     PolicyModule,
     KnowledgeModule,
     ConversationsModule,
+    HandoffModule,
   ],
   controllers: [AppController],
   providers: [AppService, PinoLogger],
