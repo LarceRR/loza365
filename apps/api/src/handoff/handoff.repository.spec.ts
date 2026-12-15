@@ -31,6 +31,7 @@ describe('HandoffRepository', () => {
           status: 'WAITING_FOR_MANAGER',
           assignedManagerId: null,
         }),
+        update: vi.fn(),
       },
       ticket: {
         findFirst: vi.fn().mockResolvedValue(existing),
@@ -67,7 +68,22 @@ describe('HandoffRepository', () => {
     });
     expect(transaction.ticket.create).not.toHaveBeenCalled();
     expect(transaction.message.create).not.toHaveBeenCalled();
-    expect(transaction.assistantTask.updateMany).not.toHaveBeenCalled();
+    expect(transaction.conversation.update).toHaveBeenCalledWith({
+      where: { id: 'CHAT-52' },
+      data: { status: 'WAITING_FOR_MANAGER', assignedManagerId: null },
+    });
+    expect(transaction.assistantTask.updateMany).toHaveBeenCalledWith({
+      where: {
+        conversationId: 'CHAT-52',
+        status: { in: ['QUEUED', 'PROCESSING', 'RETRYING'] },
+      },
+      data: {
+        status: 'FAILED',
+        lockedAt: null,
+        lockToken: null,
+        lastErrorCode: 'HANDED_OFF_TO_MANAGER',
+      },
+    });
     expect(audit.record).not.toHaveBeenCalled();
   });
 

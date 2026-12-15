@@ -61,7 +61,46 @@ export class HandoffRepository {
             assignedTo: true,
           },
         });
-        if (existing) return { created: false, ticket: existing, message: null };
+        if (existing) {
+          const managerId = existing.status === 'IN_PROGRESS' ? existing.assignedTo : null;
+          await tx.conversation.update({
+            where: { id: conversation.id },
+            data: {
+              status: managerId ? 'MANAGER_ACTIVE' : 'WAITING_FOR_MANAGER',
+              assignedManagerId: managerId,
+            },
+          });
+          await tx.assistantTask.updateMany({
+            where: {
+              conversationId: input.conversationId,
+              status: { in: ['QUEUED', 'PROCESSING', 'RETRYING'] },
+            },
+            data: {
+              status: 'FAILED',
+              lockedAt: null,
+              lockToken: null,
+              lastErrorCode: 'HANDED_OFF_TO_MANAGER',
+            },
+          });
+          const handoffMessage = conversation.status === 'AI_ACTIVE'
+            ? await tx.message.create({
+                data: {
+                  id: randomUUID(),
+                  conversationId: input.conversationId,
+                  role: 'SYSTEM',
+                  sentAt: new Date(),
+                  text: 'Обращение уже зарегистрировано. Менеджер продолжит диалог здесь.',
+                  meta: { type: 'HANDOFF_REUSED', ticketNumber: existing.number },
+                },
+                select: messageSelect,
+              })
+            : null;
+          return {
+            created: false,
+            ticket: existing,
+            message: handoffMessage ? serializeMessage(handoffMessage) : null,
+          };
+        }
 
         const ticket = await tx.ticket.create({
           data: {
@@ -300,25 +339,6 @@ export class HandoffRepository {
           },
         });
         if (!ticket) throw new NotFoundException();
-        if (
-          ticket.status !== 'IN_PROGRESS' ||
-          ticket.assignedTo !== input.managerId
-        ) {
-          throw new ConflictException('Сначала возьмите обращение в работу');
-        }
-        // Lock the ticket so a concurrent resolve cannot race a manager reply.
-        const stillAssigned = await tx.ticket.updateMany({
-          where: {
-            id: input.ticketId,
-            status: 'IN_PROGRESS',
-            assignedTo: input.managerId,
-          },
-          data: { status: 'IN_PROGRESS' },
-        });
-        if (stillAssigned.count !== 1) {
-          throw new ConflictException('Обращение уже закрыто или передано другому менеджеру');
-        }
-
         const duplicate = await tx.message.findUnique({
           where: { clientMessageId: input.clientMessageId },
           select: {
@@ -342,6 +362,24 @@ export class HandoffRepository {
             throw new ConflictException('Ключ сообщения уже использован');
           }
           return { message: serializeMessage(duplicate), duplicate: true };
+        }
+        if (
+          ticket.status !== 'IN_PROGRESS' ||
+          ticket.assignedTo !== input.managerId
+        ) {
+          throw new ConflictException('Сначала возьмите обращение в работу');
+        }
+        // Lock the ticket so a concurrent resolve cannot race a manager reply.
+        const stillAssigned = await tx.ticket.updateMany({
+          where: {
+            id: input.ticketId,
+            status: 'IN_PROGRESS',
+            assignedTo: input.managerId,
+          },
+          data: { status: 'IN_PROGRESS' },
+        });
+        if (stillAssigned.count !== 1) {
+          throw new ConflictException('Обращение уже закрыто или передано другому менеджеру');
         }
 
         const message = await tx.message.create({
@@ -391,13 +429,14 @@ export class HandoffRepository {
         }),
         this.prisma.ticket.findUnique({
           where: { id: input.ticketId },
-          select: { conversationId: true },
+          select: { conversationId: true, assignedTo: true },
         }),
       ]);
       if (
         duplicate &&
         ticket &&
         duplicate.conversationId === ticket.conversationId &&
+        ticket.assignedTo === input.managerId &&
         duplicate.senderId === input.managerId &&
         duplicate.text === input.text &&
         duplicate.role === 'MANAGER'

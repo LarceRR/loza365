@@ -30,7 +30,10 @@ export class HandoffService {
     try {
       const result = await this.createTicket(input);
       return {
-        created: result.created,
+        // "created" means the handoff is persisted and available to a manager.
+        // Reusing an existing deduplicated ticket is a successful handoff too.
+        created: true,
+        reused: !result.created,
         ticketNumber: result.ticket.number,
         status: result.ticket.status,
         assigned: result.ticket.assignedTo !== null,
