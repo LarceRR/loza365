@@ -361,7 +361,7 @@ export default function ManagerPage() {
                 <div className={styles.detailIdentity}>
                   <h2>{detail.conversation.profile.fullName}</h2>
                   <p className={styles.clientLine}>
-                    #{detail.number} · {detail.summary} · с {formatClockTime(detail.createdAt)}
+                    #{detail.number} · {formatTicketTitle(detail.summary)} · с {formatClockTime(detail.createdAt)}
                   </p>
                 </div>
                 <div className={styles.detailActions}>
@@ -490,6 +490,14 @@ function formatRelative(value: string) {
   return formatDayLabel(value);
 }
 
+function formatTicketTitle(summary: string) {
+  const normalized = summary.toLocaleLowerCase("ru-RU");
+  return normalized.includes("попросил связать его с менеджером")
+    || normalized.includes("запрос клиента на разговор с менеджером")
+    ? "Просит менеджера"
+    : summary;
+}
+
 function isUsefulText(value: string) {
   const normalized = value.trim().toLocaleLowerCase("ru-RU");
   return normalized.length > 0 && ![
@@ -497,6 +505,7 @@ function isUsefulText(value: string) {
     "изучить вопрос клиента и помочь в этом диалоге.",
     "уточнить вопрос клиента и помочь.",
     "клиент запросил связь с менеджером через чат.",
+    "изучить переписку и продолжить решение исходного вопроса клиента.",
   ].includes(normalized);
 }
 
