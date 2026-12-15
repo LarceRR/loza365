@@ -532,9 +532,9 @@ export default function ChatPage() {
                 <Headset size={16} strokeWidth={1.8} aria-hidden="true" />
                 <span>{requestingManager ? "Передаём…" : "Связаться с менеджером"}</span>
               </button>
-            ) : (
+            ) : conversation?.status === "WAITING_FOR_MANAGER" || conversation?.status === "MANAGER_ACTIVE" ? (
               <span className={styles.managerNotified}>Менеджер уведомлён</span>
-            )}
+            ) : null}
             {currentUser && (
               <AccountControl
                 fullName={currentUser.fullName}
@@ -556,6 +556,9 @@ export default function ChatPage() {
               const showDate = !previous || !isSameDay(previous.sentAt, message.sentAt);
               const showSender = message.role !== "USER" && (!previous || previous.role !== message.role);
               const hasResponse = conversation.messages.some((item) => item.role === "USER" && BigInt(item.sequence) > BigInt(message.sequence));
+              const hasAssistantReply = conversation.messages.some((item) =>
+                (item.role === "ASSISTANT" || item.role === "MANAGER") && BigInt(item.sequence) > BigInt(message.sequence)
+              );
               const previousUserMessage = conversation.messages.slice(0, index).reverse().find((item) => item.role === "USER");
               return (
               <Fragment key={message.id}>
@@ -576,6 +579,11 @@ export default function ChatPage() {
                   <time dateTime={message.sentAt}>
                     {new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
                   </time>
+                  {message.role === "USER" && (
+                    <span className={styles.deliveryState} data-failed={message.assistantTask?.status === "FAILED"}>
+                      {message.assistantTask?.status === "FAILED" ? "Ошибка" : hasAssistantReply ? "Доставлено" : "Отправлено"}
+                    </span>
+                  )}
                 </div>
                 <p className={styles.text}>{message.text}</p>
 
@@ -687,7 +695,7 @@ export default function ChatPage() {
           ) && (
             <article className={`${styles.message} ${styles.assistantTyping}`} aria-label="Ассистент печатает">
               <div className={styles.messageMeta}>
-                <span className={styles.role}>Ассистент</span>
+                <span className={styles.role}>Ассистент печатает…</span>
               </div>
               <div className={styles.typingDots} role="status" aria-label="Ассистент печатает">
                 <span />
