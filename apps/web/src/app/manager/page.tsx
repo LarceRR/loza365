@@ -40,7 +40,7 @@ type TicketDetail = Omit<QueueTicket, "conversation"> & {
       text: string;
       sentAt: string;
       sender: { fullName: string } | null;
-      meta: { sources?: Source[] } | null;
+      meta: { sources?: Source[]; questionnaire?: unknown; deliveryStatus?: "FAILED" } | null;
     }[];
   };
 };
@@ -407,7 +407,9 @@ export default function ManagerPage() {
                   const showDate = !previous || !isSameDay(previous.sentAt, message.sentAt);
                   const showSender = message.role !== "USER" && message.role !== "SYSTEM"
                     && (!previous || previous.role !== message.role);
-                  const isSystemNotice = message.role === "SYSTEM";
+                  const isSystemNotice = message.role === "SYSTEM"
+                    && !message.meta?.questionnaire
+                    && message.meta?.deliveryStatus !== "FAILED";
                   return (
                   <Fragment key={message.id}>
                     {showDate && <div className={styles.dayDivider}>{formatDayLabel(message.sentAt)}</div>}
@@ -423,6 +425,7 @@ export default function ManagerPage() {
                           message.role === "USER" ? styles.clientMessage : "",
                           message.role === "MANAGER" ? styles.managerMessage : "",
                           message.role === "ASSISTANT" ? styles.assistantMessage : "",
+                          message.role === "SYSTEM" && message.meta?.questionnaire ? styles.welcomeMessage : "",
                         ].filter(Boolean).join(" ")}
                       >
                         {showSender && (
