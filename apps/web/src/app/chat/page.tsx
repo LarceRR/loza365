@@ -70,10 +70,10 @@ const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const activeTaskStatuses = new Set<TaskStatus>(["QUEUED", "PROCESSING", "RETRYING"]);
 const welcomeMessageText = "Здравствуйте! Помогу разобраться с сертификатом, заказом или фотографиями.";
 const welcomeActions = [
-  { id: "photos", label: "Проверить фото" },
-  { id: "order", label: "Статус заказа" },
-  { id: "certificate", label: "Сертификат" },
-  { id: "manager", label: "Связаться с менеджером" },
+  { id: "photos", label: "Проверить фото", description: "Разобраться, почему фотографии не отображаются." },
+  { id: "order", label: "Статус заказа", description: "Узнать текущий статус и этап выполнения заказа." },
+  { id: "certificate", label: "Сертификат", description: "Посмотреть сведения о вашем сертификате." },
+  { id: "manager", label: "Связаться с менеджером", description: "Передать вопрос сотруднику службы поддержки." },
 ] as const;
 
 function isSameDay(left: string, right: string) {
@@ -741,6 +741,7 @@ export default function ChatPage() {
                         <span className={styles.questionnaireOptionNumber} aria-hidden="true">{index + 1}.</span>
                         <span className={styles.questionnaireOptionContent}>
                           <span>{action.label}</span>
+                          <small>{action.description}</small>
                         </span>
                       </button>
                     ))}
