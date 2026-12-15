@@ -695,3 +695,101 @@
 .statusSelect:focus-visible { outline: 2px solid var(--brand-wine); outline-offset: 2px; }
 .statusSelect:disabled { background: var(--brand-cream); color: var(--brand-muted); cursor: default; opacity: 1; }
 .ticketBottomUrgent .unassigned { margin-left: 8px; }
+
+
+/* Keep manager chat messages visually consistent with the client chat. */
+.systemNotice {
+  align-self: center;
+  max-width: 100%;
+  margin: 4px 0;
+  color: #9a9188;
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.systemNotice strong { font-weight: 650; }
+.messageMeta {
+  min-height: 0;
+  justify-content: flex-start;
+}
+.messageMeta strong {
+  color: var(--brand-wine);
+  font-size: 11px;
+  font-weight: 650;
+}
+.message p {
+  margin-top: 5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.message p strong { font-weight: 700; }
+.message p em { font-style: italic; }
+.inlineCode {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #f0eee8;
+  font-size: .92em;
+}
+.messageFooter {
+  display: flex;
+  min-height: 14px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 6px;
+}
+.messageTime {
+  color: #969188;
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.deliveryState {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #969188;
+  line-height: 1;
+}
+.composer {
+  grid-template-columns: minmax(0, 1fr) 52px;
+  align-items: end;
+}
+.composer textarea {
+  box-sizing: border-box;
+  min-height: 52px;
+  max-height: 180px;
+  padding: 15px 12px;
+  border-radius: 11px;
+  line-height: 20px;
+  overflow-y: auto;
+  resize: none;
+}
+.composerSendButton {
+  display: inline-flex;
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 12px;
+}
+.composerSendButton:disabled { cursor: not-allowed; opacity: .48; }
+.composerSpinner {
+  width: 19px;
+  height: 19px;
+  border: 2px solid rgb(255 255 255 / 35%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: managerComposerSpin .8s linear infinite;
+}
+@keyframes managerComposerSpin { to { transform: rotate(360deg); } }
+@media (max-width: 700px) {
+  .composer {
+    grid-template-columns: minmax(0, 1fr) 52px;
+    padding-inline: 14px;
+  }
+}
