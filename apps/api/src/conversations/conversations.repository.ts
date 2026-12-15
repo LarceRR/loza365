@@ -273,7 +273,6 @@ export class ConversationsRepository {
     const messages = await this.prisma.message.findMany({
       where: {
         conversationId,
-        role: { not: 'SYSTEM' },
         sequence: { lte: currentMessage.sequence },
       },
       orderBy: { sequence: 'desc' },
@@ -282,7 +281,7 @@ export class ConversationsRepository {
     });
 
     return messages.reverse().map((message) => ({
-      role: message.role as 'USER' | 'ASSISTANT' | 'MANAGER',
+      role: message.role === 'USER' ? 'USER' : message.role === 'MANAGER' ? 'MANAGER' : 'ASSISTANT',
       text: message.text,
     }));
   }
