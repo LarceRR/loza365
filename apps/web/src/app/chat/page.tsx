@@ -581,7 +581,7 @@ export default function ChatPage() {
                 ].filter(Boolean).join(" ")}
               >
                 <div className={styles.messageMeta}>
-                  {showSender && <span className={styles.role}>{message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" ? "Поддержка" : "Ассистент"}</span>}
+                  {showSender && !(message.role === "SYSTEM" && message.meta?.questionnaire) && <span className={styles.role}>{message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" ? "Поддержка" : "Ассистент"}</span>}
                   <time dateTime={message.sentAt}>
                     {new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
                   </time>
