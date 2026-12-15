@@ -27,10 +27,10 @@ type QueueTicket = {
   };
 };
 
-type TicketDetail = QueueTicket & {
+type TicketDetail = Omit<QueueTicket, "conversation"> & {
   facts: unknown;
   openQuestion: string;
-  conversation: QueueTicket["conversation"] & {
+  conversation: Omit<QueueTicket["conversation"], "messages"> & {
     status: string;
     messages: {
       id: string;
