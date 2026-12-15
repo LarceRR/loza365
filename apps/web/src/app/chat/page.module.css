@@ -299,7 +299,7 @@
 
 .composer {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 52px;
   align-items: end;
   gap: 13px;
   flex: 0 0 auto;
@@ -309,6 +309,8 @@
 
 .composerField {
   min-width: 0;
+  min-height: 52px;
+  box-sizing: border-box;
   padding: 9px 12px 8px;
   border: 1px solid var(--brand-border);
   border-radius: 11px;
@@ -350,19 +352,18 @@
 
 .sendButton {
   display: inline-flex;
-  min-height: 44px;
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  min-height: 52px;
+  flex: 0 0 52px;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 0 17px;
+  padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--brand-wine);
   color: #fff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 650;
-  white-space: nowrap;
   cursor: pointer;
   transition: background 150ms ease, transform 150ms ease, opacity 150ms ease;
 }
@@ -373,7 +374,14 @@
 }
 
 .sendButton:disabled { cursor: not-allowed; opacity: .48; }
-.buttonSpinner { border-color: rgb(255 255 255 / 35%); border-top-color: #fff; }
+.buttonSpinner {
+  width: 19px;
+  height: 19px;
+  border: 2px solid rgb(255 255 255 / 35%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
 
 .back:focus-visible,
 .sendButton:focus-visible,
@@ -480,8 +488,8 @@
   .message { max-width: 91%; }
   .composer { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
   .composerMeta { font-size: 9px; }
-  .sendButton { width: 46px; min-height: 46px; overflow: hidden; padding: 0; font-size: 0; }
-  .sendButton span { font-size: 19px; }
+  .composer { grid-template-columns: minmax(0, 1fr) 52px; }
+  .sendButton { width: 52px; min-width: 52px; height: 52px; min-height: 52px; padding: 0; }
   .confirmationDiff { grid-template-columns: 1fr; }
 }
 
@@ -914,5 +922,54 @@
 @media (prefers-reduced-motion: reduce) {
   .message {
     animation: none;
+  }
+}
+
+
+/* Message timestamps and delivery indicators sit together at the bubble's
+   lower-right edge, separate from the sender label. */
+.messageMeta {
+  min-height: 0;
+  justify-content: flex-start;
+}
+.messageFooter {
+  display: flex;
+  min-height: 16px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-top: 6px;
+}
+.messageTime {
+  color: #969188;
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.deliveryState {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #8fa0ad;
+  line-height: 1;
+}
+.deliveryState[data-read="true"] {
+  color: #69a9d8;
+}
+.deliveryState[data-failed="true"] {
+  color: var(--brand-wine);
+}
+.composerField {
+  display: flex;
+  min-height: 52px;
+  flex-direction: column;
+  justify-content: center;
+}
+.composer textarea {
+  min-height: 24px;
+}
+@media (max-width: 700px) {
+  .composer {
+    grid-template-columns: minmax(0, 1fr) 52px;
   }
 }
