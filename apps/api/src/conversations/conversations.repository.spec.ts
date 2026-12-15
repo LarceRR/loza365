@@ -97,3 +97,32 @@ describe('ConversationsRepository.enqueueUserMessage', () => {
     expect(tx.assistantTask.create).not.toHaveBeenCalled();
   });
 });
+
+
+describe('ConversationsRepository.getAssistantHistory', () => {
+  it('includes the system welcome as assistant context for later replies', async () => {
+    const prisma = {
+      message: {
+        findFirst: vi.fn().mockResolvedValue({ sequence: 3n }),
+        findMany: vi.fn().mockResolvedValue([
+          { role: 'ASSISTANT', text: 'Выберите сертификат из списка.' },
+          { role: 'USER', text: 'Статус заказа' },
+          { role: 'SYSTEM', text: 'Здравствуйте! Помогу разобраться с заказом.' },
+        ]),
+      },
+    };
+    const repository = new ConversationsRepository(prisma as unknown as PrismaService);
+
+    await expect(repository.getAssistantHistory('CHAT-1', 'MESSAGE-3')).resolves.toEqual([
+      { role: 'ASSISTANT', text: 'Здравствуйте! Помогу разобраться с заказом.' },
+      { role: 'USER', text: 'Статус заказа' },
+      { role: 'ASSISTANT', text: 'Выберите сертификат из списка.' },
+    ]);
+    expect(prisma.message.findMany).toHaveBeenCalledWith({
+      where: { conversationId: 'CHAT-1', sequence: { lte: 3n } },
+      orderBy: { sequence: 'desc' },
+      take: 100,
+      select: { role: true, text: true },
+    });
+  });
+});
