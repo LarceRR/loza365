@@ -99,15 +99,65 @@ describe('ConversationsRepository.enqueueUserMessage', () => {
 });
 
 
+describe('ConversationsRepository.createWelcomeMessage', () => {
+  it('stores the proactive welcome with the assistant role and an explicit origin marker', async () => {
+    const questionnaire = {
+      id: 'welcome-actions',
+      question: 'Чем помочь?',
+      selectionMode: 'single' as const,
+      options: [
+        { id: 'order', label: 'Статус заказа', description: 'Проверить состояние заказа.' },
+        { id: 'certificate', label: 'Сертификат', description: 'Посмотреть данные сертификата.' },
+      ],
+    };
+    const createdAt = new Date('2026-12-15T10:00:00.000Z');
+    const prisma = {
+      message: {
+        upsert: vi.fn().mockResolvedValue({
+          id: 'CHAT-1',
+          sequence: 1n,
+          role: 'ASSISTANT',
+          text: 'Здравствуйте! Помогу разобраться с заказом.',
+          sentAt: createdAt,
+          meta: { questionnaire, proactive: true },
+        }),
+      },
+    };
+    const repository = new ConversationsRepository(prisma as unknown as PrismaService);
+
+    const message = await repository.createWelcomeMessage(
+      'CHAT-1',
+      'Здравствуйте! Помогу разобраться с заказом.',
+      questionnaire,
+    );
+
+    expect(prisma.message.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'CHAT-1' },
+      create: expect.objectContaining({
+        id: 'CHAT-1',
+        conversationId: 'CHAT-1',
+        role: 'ASSISTANT',
+        meta: { questionnaire, proactive: true },
+      }),
+      update: {
+        role: 'ASSISTANT',
+        meta: { questionnaire, proactive: true },
+      },
+    }));
+    expect(message.role).toBe('ASSISTANT');
+    expect(message.meta).toEqual({ questionnaire, proactive: true });
+  });
+});
+
 describe('ConversationsRepository.getAssistantHistory', () => {
-  it('includes the system welcome as assistant context for later replies', async () => {
+  it('includes the proactive assistant welcome as assistant context for later replies', async () => {
     const prisma = {
       message: {
         findFirst: vi.fn().mockResolvedValue({ sequence: 3n }),
         findMany: vi.fn().mockResolvedValue([
           { role: 'ASSISTANT', text: 'Выберите сертификат из списка.' },
           { role: 'USER', text: 'Статус заказа' },
-          { role: 'SYSTEM', text: 'Здравствуйте! Помогу разобраться с заказом.' },
+          { role: 'ASSISTANT', text: 'Здравствуйте! Помогу разобраться с заказом.' },
         ]),
       },
     };
