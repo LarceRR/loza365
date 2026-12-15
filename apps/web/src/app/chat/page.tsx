@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
-import { ArrowUpRight, Headset } from "lucide-react";
+import { AlertCircle, Check, CheckCheck, Headset, Send } from "lucide-react";
 import { AccountControl } from "../../components/account-control";
 import styles from "./page.module.css";
 
@@ -614,18 +614,32 @@ export default function ChatPage() {
                   message.role === "SYSTEM" && !message.meta?.questionnaire && message.meta?.deliveryStatus !== "FAILED" ? styles.systemMessage : "",
                 ].filter(Boolean).join(" ")}
               >
-                <div className={styles.messageMeta}>
-                  {showSender && !(message.role === "SYSTEM" && message.meta?.questionnaire) && <span className={styles.role}>{message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" ? "Поддержка" : "Ассистент"}</span>}
-                  <time dateTime={message.sentAt}>
+                {showSender && !(message.role === "SYSTEM" && message.meta?.questionnaire) && (
+                  <div className={styles.messageMeta}>
+                    <span className={styles.role}>{message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" ? "Поддержка" : "Ассистент"}</span>
+                  </div>
+                )}
+                <p className={styles.text}>{message.text}</p>
+                <div className={styles.messageFooter}>
+                  <time className={styles.messageTime} dateTime={message.sentAt}>
                     {new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
                   </time>
                   {message.role === "USER" && (
-                    <span className={styles.deliveryState} data-failed={message.assistantTask?.status === "FAILED"}>
-                      {message.assistantTask?.status === "FAILED" ? "Ошибка" : hasAssistantReply ? "Доставлено" : "Отправлено"}
+                    <span
+                      className={styles.deliveryState}
+                      data-failed={message.assistantTask?.status === "FAILED"}
+                      data-read={hasAssistantReply && message.assistantTask?.status !== "FAILED"}
+                      aria-label={message.assistantTask?.status === "FAILED" ? "Ошибка отправки" : hasAssistantReply ? "Прочитано" : "Отправлено"}
+                      title={message.assistantTask?.status === "FAILED" ? "Ошибка отправки" : hasAssistantReply ? "Прочитано" : "Отправлено"}
+                    >
+                      {message.assistantTask?.status === "FAILED"
+                        ? <AlertCircle size={14} strokeWidth={2} aria-hidden="true" />
+                        : hasAssistantReply
+                          ? <CheckCheck size={16} strokeWidth={2.2} aria-hidden="true" />
+                          : <Check size={16} strokeWidth={2.2} aria-hidden="true" />}
                     </span>
                   )}
                 </div>
-                <p className={styles.text}>{message.text}</p>
 
                 {message.meta?.questionnaire && !hasResponse && (
                   <section className={styles.questionnaire} aria-label="Варианты ответа">
@@ -790,9 +804,16 @@ export default function ChatPage() {
               {2_000 - draft.length <= 200 && <span>Осталось {2_000 - draft.length} символов</span>}
             </div>
           </div>
-          <button type="submit" className={styles.sendButton} disabled={loading || sending || !draft.trim()}>
-            {sending ? <><span className={styles.buttonSpinner} /> Отправляем</> : "Отправить"}
-            {!sending && <ArrowUpRight size={18} strokeWidth={1.9} aria-hidden="true" />}
+          <button
+            type="submit"
+            className={styles.sendButton}
+            disabled={loading || sending || !draft.trim()}
+            aria-label={sending ? "Отправляем сообщение" : "Отправить сообщение"}
+            title={sending ? "Отправляем сообщение" : "Отправить сообщение"}
+          >
+            {sending
+              ? <span className={styles.buttonSpinner} aria-hidden="true" />
+              : <Send size={21} strokeWidth={1.9} aria-hidden="true" />}
           </button>
         </form>
       </section>
