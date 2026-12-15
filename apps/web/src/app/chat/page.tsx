@@ -365,6 +365,8 @@ export default function ChatPage() {
       messagesRef.current = [];
       conversationIdRef.current = null;
       profileIdRef.current = null;
+      requestRef.current = null;
+      setQuestionnaireSelections({});
       setConversation(null);
       setCurrentUser(null);
       router.replace("/login");
