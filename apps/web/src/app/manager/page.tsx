@@ -318,7 +318,9 @@ export default function ManagerPage() {
             <div className={styles.ticketList}>
               {visibleTickets.map((ticket) => {
                 const latest = ticket.conversation.messages[0];
-                const title = ticket.summary.toLocaleLowerCase("ru-RU").includes("попросил связать его с менеджером")
+                const normalizedSummary = ticket.summary.toLocaleLowerCase("ru-RU");
+                const title = normalizedSummary.includes("попросил связать его с менеджером")
+                  || normalizedSummary.includes("запрос клиента на разговор с менеджером")
                   ? "Просит менеджера"
                   : ticket.summary;
                 return (
@@ -502,15 +504,6 @@ function hasUsefulSummary(facts: unknown, openQuestion: string) {
   return toFacts(facts).some(isUsefulText) || isUsefulText(openQuestion);
 }
 
-function formatTime(value: string) {
-  return new Intl.DateTimeFormat("ru-RU", {
-    timeZone: "Europe/Moscow",
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
-}
 
 function toFacts(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter((item): item is string => typeof item === "string");
