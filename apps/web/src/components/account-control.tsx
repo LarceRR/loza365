@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { ChevronDown, LogOut } from "lucide-react";
 import styles from "./account-control.module.css";
 
 type AccountControlProps = {
@@ -23,32 +23,21 @@ function displayName(fullName: string): string {
   return parts[0] + " " + parts.slice(1, 3).map((part) => part.slice(0, 1) + ".").join(" ");
 }
 
-export function AccountControl({
-  fullName,
-  role,
-  onSignOut,
-  signingOut = false,
-}: AccountControlProps) {
+export function AccountControl({ fullName, onSignOut, signingOut = false }: AccountControlProps) {
   return (
-    <div className={styles.control}>
-      <span className={styles.avatar} aria-hidden="true">
-        {initials(fullName)}
-      </span>
-      <span className={styles.identity}>
-        <strong title={fullName}>{displayName(fullName)}</strong>
-        <span>{role === "MANAGER" ? "Менеджер" : "Клиент"}</span>
-      </span>
-      <button
-        type="button"
-        className={styles.signOut}
-        onClick={onSignOut}
-        disabled={signingOut}
-        aria-label="Выйти из аккаунта"
-        title="Выйти"
-      >
-        <LogOut size={15} strokeWidth={1.8} aria-hidden="true" />
-        <span>Выйти</span>
-      </button>
-    </div>
+    <details className={styles.control}>
+      <summary className={styles.trigger} aria-label={`Профиль: ${fullName}`}>
+        <span className={styles.avatar} aria-hidden="true">{initials(fullName)}</span>
+        <span className={styles.identity}><strong title={fullName}>{displayName(fullName)}</strong></span>
+        <ChevronDown size={15} aria-hidden="true" className={styles.chevron} />
+      </summary>
+      <div className={styles.menu}>
+        <span className={styles.menuName}>{fullName}</span>
+        <button type="button" className={styles.signOut} onClick={onSignOut} disabled={signingOut}>
+          <LogOut size={15} aria-hidden="true" />
+          {signingOut ? "Выходим…" : "Выйти"}
+        </button>
+      </div>
+    </details>
   );
 }
