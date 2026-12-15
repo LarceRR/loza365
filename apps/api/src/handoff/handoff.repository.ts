@@ -78,10 +78,12 @@ export class HandoffRepository {
               status: { in: ['QUEUED', 'PROCESSING', 'RETRYING'] },
             },
             data: {
-              status: 'FAILED',
+              // The task is stopped because a manager now owns the conversation.
+              // This is a successful handoff, not a processing failure.
+              status: 'COMPLETED',
               lockedAt: null,
               lockToken: null,
-              lastErrorCode: 'HANDED_OFF_TO_MANAGER',
+              lastErrorCode: null,
             },
           });
           const handoffMessage = conversation.status === 'AI_ACTIVE'
@@ -152,10 +154,12 @@ export class HandoffRepository {
             status: { in: ['QUEUED', 'PROCESSING', 'RETRYING'] },
           },
           data: {
-            status: 'FAILED',
+            // The task is stopped because a manager now owns the conversation.
+            // This is a successful handoff, not a processing failure.
+            status: 'COMPLETED',
             lockedAt: null,
             lockToken: null,
-            lastErrorCode: 'HANDED_OFF_TO_MANAGER',
+            lastErrorCode: null,
           },
         });
 
