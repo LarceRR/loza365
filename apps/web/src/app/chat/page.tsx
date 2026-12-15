@@ -146,6 +146,20 @@ export default function ChatPage() {
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  function clearSessionView() {
+    loadRequestRef.current += 1;
+    messagesRef.current = [];
+    conversationIdRef.current = null;
+    profileIdRef.current = null;
+    requestRef.current = null;
+    setConversation(null);
+    setCurrentUser(null);
+    setDraft("");
+    setQuestionnaireSelections({});
+    setConnectionIssue(false);
+    setError("");
+  }
+
   const applyMessages = useCallback((incoming: ChatMessage[]) => {
     const next = mergeMessages(messagesRef.current, incoming);
     messagesRef.current = next;
@@ -159,12 +173,14 @@ export default function ChatPage() {
       cache: "no-store",
     });
     if (auth.status === 401) {
+      clearSessionView();
       router.replace("/login");
       return;
     }
     if (!auth.ok) throw new Error("Не удалось проверить сессию.");
     const authResult = await auth.json() as { user?: SessionUser };
     if (!authResult.user) {
+      clearSessionView();
       router.replace("/login");
       return;
     }
@@ -303,6 +319,7 @@ export default function ChatPage() {
         { method: "POST", credentials: "include" },
       );
       if (response.status === 401) {
+        clearSessionView();
         router.replace("/login");
         return;
       }
@@ -362,13 +379,7 @@ export default function ChatPage() {
         credentials: "include",
       });
       if (!response.ok) throw new Error("Не удалось завершить сеанс.");
-      messagesRef.current = [];
-      conversationIdRef.current = null;
-      profileIdRef.current = null;
-      requestRef.current = null;
-      setQuestionnaireSelections({});
-      setConversation(null);
-      setCurrentUser(null);
+      clearSessionView();
       router.replace("/login");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось завершить сеанс.");
@@ -419,6 +430,7 @@ export default function ChatPage() {
         body: JSON.stringify({ text, clientMessageId: requestId }),
       });
       if (response.status === 401) {
+        clearSessionView();
         router.replace("/login");
         return;
       }
