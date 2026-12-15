@@ -1,10 +1,10 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { FormEvent, KeyboardEvent } from "react";
+import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
-import { AlertCircle, Check, CheckCheck, Headset, Send } from "lucide-react";
+import { AlertCircle, CheckCheck, Headset, Send } from "lucide-react";
 import { AccountControl } from "../../components/account-control";
 import styles from "./page.module.css";
 
@@ -75,6 +75,41 @@ const welcomeActions = [
   { id: "certificate", label: "Сертификат", description: "Посмотреть сведения о вашем сертификате." },
   { id: "manager", label: "Связаться с менеджером", description: "Передать вопрос сотруднику службы поддержки." },
 ] as const;
+
+function renderInlineMarkdown(value: string): ReactNode {
+  const pattern = /(\\*\\*[^*\\n]+?\\*\\*|__[^_\\n]+?__|\`[^\`\\n]+\`|\\*[^*\\n]+?\\*|_[^_\\n]+?_)/g;
+  const nodes: ReactNode[] = [];
+  let cursor = 0;
+  let index = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(value)) !== null) {
+    if (match.index > cursor) nodes.push(value.slice(cursor, match.index));
+    const token = match[0];
+    const key = `inline-${index++}`;
+
+    if (token.startsWith("**") || token.startsWith("__")) {
+      nodes.push(<strong key={key}>{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith("`")) {
+      nodes.push(<code key={key} className={styles.inlineCode}>{token.slice(1, -1)}</code>);
+    } else {
+      nodes.push(<em key={key}>{token.slice(1, -1)}</em>);
+    }
+    cursor = match.index + token.length;
+  }
+
+  if (cursor < value.length) nodes.push(value.slice(cursor));
+  return <>{nodes}</>;
+}
+
+function renderMessageText(value: string): ReactNode {
+  return value.split("\\n").map((line, index) => (
+    <Fragment key={index}>
+      {index > 0 && <br />}
+      {renderInlineMarkdown(line)}
+    </Fragment>
+  ));
+}
 
 function isSameDay(left: string, right: string) {
   const a = new Date(left);
@@ -596,9 +631,6 @@ export default function ChatPage() {
               const showDate = !previous || !isSameDay(previous.sentAt, message.sentAt);
               const showSender = message.role !== "USER" && (!previous || previous.role !== message.role);
               const hasResponse = conversation.messages.some((item) => item.role === "USER" && BigInt(item.sequence) > BigInt(message.sequence));
-              const hasAssistantReply = conversation.messages.some((item) =>
-                (item.role === "ASSISTANT" || item.role === "MANAGER") && BigInt(item.sequence) > BigInt(message.sequence)
-              );
               const previousUserMessage = conversation.messages.slice(0, index).reverse().find((item) => item.role === "USER");
               return (
               <Fragment key={message.id}>
@@ -619,7 +651,7 @@ export default function ChatPage() {
                     <span className={styles.role}>{message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" ? "Поддержка" : "Ассистент"}</span>
                   </div>
                 )}
-                <p className={styles.text}>{message.text}</p>
+                <p className={styles.text}>{renderMessageText(message.text)}</p>
                 <div className={styles.messageFooter}>
                   <time className={styles.messageTime} dateTime={message.sentAt}>
                     {new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
@@ -628,15 +660,12 @@ export default function ChatPage() {
                     <span
                       className={styles.deliveryState}
                       data-failed={message.assistantTask?.status === "FAILED"}
-                      data-read={hasAssistantReply && message.assistantTask?.status !== "FAILED"}
-                      aria-label={message.assistantTask?.status === "FAILED" ? "Ошибка отправки" : hasAssistantReply ? "Прочитано" : "Отправлено"}
-                      title={message.assistantTask?.status === "FAILED" ? "Ошибка отправки" : hasAssistantReply ? "Прочитано" : "Отправлено"}
+                      aria-label={message.assistantTask?.status === "FAILED" ? "Ошибка отправки" : "Отправлено"}
+                      title={message.assistantTask?.status === "FAILED" ? "Ошибка отправки" : "Отправлено"}
                     >
                       {message.assistantTask?.status === "FAILED"
-                        ? <AlertCircle size={14} strokeWidth={2} aria-hidden="true" />
-                        : hasAssistantReply
-                          ? <CheckCheck size={16} strokeWidth={2.2} aria-hidden="true" />
-                          : <Check size={16} strokeWidth={2.2} aria-hidden="true" />}
+                        ? <AlertCircle size={12} strokeWidth={2} aria-hidden="true" />
+                        : <CheckCheck size={12} strokeWidth={2.1} aria-hidden="true" />}
                     </span>
                   )}
                 </div>
@@ -685,7 +714,7 @@ export default function ChatPage() {
 
                 {message.meta?.sources && message.meta.sources.length > 0 && (
                   <div className={styles.sources}>
-                    <span>Источники</span>
+                    <span>Проверенные данные</span>
                     <ul>{message.meta.sources.map((source) => (
                       <li key={`${source.type}:${source.ref}`}>{source.title}</li>
                     ))}</ul>
