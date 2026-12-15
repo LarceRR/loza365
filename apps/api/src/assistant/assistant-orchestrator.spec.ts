@@ -60,6 +60,68 @@ describe('AssistantOrchestrator', () => {
     await module.close();
   });
 
+  it('returns a native questionnaire card from the questionnaire tool', async () => {
+    const llm = new FakeLlmProvider([
+      {
+        content: null,
+        toolCalls: [{
+          id: 'tool-call-questionnaire',
+          name: 'questionnaire',
+          arguments: JSON.stringify({
+            question: 'Где именно пропали фотографии?',
+            selectionMode: 'single',
+            options: [
+              { id: 'cabinet', label: 'В личном кабинете' },
+              { id: 'telegram', label: 'В Telegram' },
+            ],
+          }),
+        }],
+      },
+      { content: 'Выберите, где фотографии не отображаются.' },
+    ]);
+    const tools = {
+      definitions: vi.fn().mockReturnValue([]),
+      execute: vi.fn().mockResolvedValue({
+        data: {
+          status: 'ready',
+          questionnaire: {
+            id: 'question-1',
+            question: 'Где именно пропали фотографии?',
+            selectionMode: 'single',
+            options: [
+              { id: 'cabinet', label: 'В личном кабинете' },
+              { id: 'telegram', label: 'В Telegram' },
+            ],
+          },
+        },
+      }),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        AssistantOrchestrator,
+        { provide: LLM_PROVIDER, useValue: llm },
+        { provide: ToolRegistry, useValue: tools },
+        { provide: APP_ENV, useValue: { FIXED_NOW: '2026-12-14T12:00:00+03:00' } },
+      ],
+    }).compile();
+
+    const response = await module.get(AssistantOrchestrator).respond(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      [{ role: 'USER', text: 'Не могу найти фото' }],
+    );
+
+    expect(response.questionnaire).toEqual({
+      id: 'question-1',
+      question: 'Где именно пропали фотографии?',
+      selectionMode: 'single',
+      options: [
+        { id: 'cabinet', label: 'В личном кабинете' },
+        { id: 'telegram', label: 'В Telegram' },
+      ],
+    });
+    await module.close();
+  });
+
   it('uses the client certificate list before asking for a certificate number', async () => {
     const llm = new FakeLlmProvider([
       {
