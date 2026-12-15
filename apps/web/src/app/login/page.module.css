@@ -235,3 +235,21 @@
     animation: none;
   }
 }
+
+
+/* A focused sign-in screen: profile selection is the only primary task. */
+.content {
+  display: flex;
+  width: 100%;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(32px, 8vh, 84px) 0;
+}
+.selector {
+  width: min(100%, 520px);
+  padding: clamp(22px, 4vw, 32px);
+}
+@media (max-width: 820px) {
+  .content { max-width: none; margin: 0; }
+}
