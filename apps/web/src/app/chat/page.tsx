@@ -518,7 +518,7 @@ export default function ChatPage() {
             <span className={styles.chatBrandMark} aria-hidden="true" />
             <div className={styles.chatHeadingText}>
               <h1 id="chat-title">Поддержка Loza365</h1>
-              <p className={styles.chatStatus}>
+              <p className={`${styles.chatStatus} ${connectionIssue ? styles.chatStatusOffline : ""}`}>
                 {connectionIssue
                   ? "Нет соединения. Переподключаемся…"
                   : conversation?.status === "WAITING_FOR_MANAGER" || conversation?.status === "MANAGER_ACTIVE"
