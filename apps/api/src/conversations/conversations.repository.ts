@@ -97,7 +97,7 @@ export class ConversationsRepository {
         role: 'SYSTEM',
         text,
         sentAt: new Date(),
-        meta: { questionnaire } as Prisma.InputJsonValue,
+        meta: toPrismaJson({ questionnaire }),
       },
       update: {},
       select: messageSelect,
@@ -388,13 +388,13 @@ export class ConversationsRepository {
           role: 'ASSISTANT',
           text: reply.text,
           sentAt: new Date(),
-          meta: {
+          meta: toPrismaJson({
             sources: reply.sources,
             ...(reply.confirmationCard
               ? { confirmationCard: reply.confirmationCard }
               : {}),
             ...(reply.questionnaire ? { questionnaire: reply.questionnaire } : {}),
-          } as Prisma.InputJsonValue,
+          }),
         },
         select: messageSelect,
       });
@@ -482,6 +482,14 @@ export class ConversationsRepository {
       return { task: updatedTask, message: systemMessage };
     });
   }
+}
+
+
+function toPrismaJson(value: object): Prisma.InputJsonValue {
+  // Prisma's recursive JSON input type requires a string index signature,
+  // which application interfaces such as AssistantQuestionnaire do not have.
+  // Round-tripping through JSON validates and normalizes the persisted value.
+  return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 }
 
 function serializeMessage<T extends { sequence: bigint }>(message: T) {
