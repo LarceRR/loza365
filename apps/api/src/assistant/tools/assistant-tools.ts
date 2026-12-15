@@ -111,7 +111,7 @@ export class AssistantTools {
       }),
       defineAssistantTool({
         name: 'list_my_certificates',
-        description: 'List every certificate accessible to the signed-in customer. Call this before asking the customer for a certificate number when they ask about their own photos or certificates without naming a specific certificate. For photo diagnostics, only records with role OWNER are eligible; BUYER records do not grant photo access. If there is exactly one OWNER record, use its code; if there are several, show only their codes and ask the customer to choose. Never guess.',
+        description: 'List every certificate accessible to the signed-in customer. Call this before asking the customer for a certificate number when they ask about their own photos or certificates without naming a specific certificate. For photo diagnostics, only records with role OWNER are eligible; BUYER records do not grant photo access. If there is exactly one OWNER record, use its code automatically; if there are several, call questionnaire with options based only on the returned OWNER records. Never ask the customer to type a certificate number and never guess.',
         schema: listCertificatesSchema,
         execute: async (context, filters) => {
           const records = await this.certificates.listForProfile({
