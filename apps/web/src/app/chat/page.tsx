@@ -398,6 +398,7 @@ export default function ChatPage() {
         credentials: 'include',
       });
       if (response.status === 401) {
+        clearSessionView();
         router.replace('/login');
         return;
       }
