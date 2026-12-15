@@ -631,7 +631,7 @@ export default function ChatPage() {
                   <section className={styles.questionnaire} aria-label="Варианты ответа">
                     <strong className={styles.questionnaireQuestion}>{message.meta.questionnaire.question}</strong>
                     <div className={styles.questionnaireOptions}>
-                      {message.meta.questionnaire.options.map((option) => {
+                      {message.meta.questionnaire.options.map((option, index) => {
                         const selected = (questionnaireSelections[message.meta!.questionnaire!.id] ?? []).includes(option.id);
                         return (
                           <button
@@ -642,8 +642,11 @@ export default function ChatPage() {
                             disabled={sending}
                             onClick={() => handleQuestionnaireOption(message.meta!.questionnaire!, option.id)}
                           >
-                            <span>{option.label}</span>
-                            {option.description && <small>{option.description}</small>}
+                            <span className={styles.questionnaireOptionNumber} aria-hidden="true">{index + 1}.</span>
+                            <span className={styles.questionnaireOptionContent}>
+                              <span>{option.label}</span>
+                              {option.description && <small>{option.description}</small>}
+                            </span>
                           </button>
                         );
                       })}
@@ -727,7 +730,7 @@ export default function ChatPage() {
                 <section className={styles.questionnaire} aria-label="Быстрые действия">
                   <strong className={styles.questionnaireQuestion}>С чего начнём?</strong>
                   <div className={styles.questionnaireOptions}>
-                    {welcomeActions.map((action) => (
+                    {welcomeActions.map((action, index) => (
                       <button
                         type="button"
                         key={action.id}
@@ -735,7 +738,10 @@ export default function ChatPage() {
                         disabled={sending}
                         onClick={() => void sendText(action.label, false)}
                       >
-                        <span>{action.label}</span>
+                        <span className={styles.questionnaireOptionNumber} aria-hidden="true">{index + 1}.</span>
+                        <span className={styles.questionnaireOptionContent}>
+                          <span>{action.label}</span>
+                        </span>
                       </button>
                     ))}
                   </div>
