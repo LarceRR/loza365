@@ -793,3 +793,20 @@
     padding-inline: 14px;
   }
 }
+
+
+.sources {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e7ebe3;
+  color: var(--brand-wine);
+  font-size: 11px;
+}
+.sources ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding-left: 17px;
+  color: var(--brand-muted);
+  line-height: 1.4;
+}
