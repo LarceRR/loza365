@@ -46,9 +46,9 @@ export class HandoffService {
   requestFromClient(input: { profileId: string; conversationId: string }) {
     return this.createTicket({
       ...input,
-      summary: 'Запрос клиента на разговор с менеджером',
-      facts: ['Клиент самостоятельно запросил разговор с менеджером.'],
-      openQuestion: 'Уточнить вопрос клиента и помочь в этом диалоге.',
+      summary: 'Клиент попросил связать его с менеджером',
+      facts: ['Клиент запросил связь с менеджером через чат.'],
+      openQuestion: 'Изучить переписку и продолжить решение исходного вопроса клиента.',
       priority: 'NORMAL',
     });
   }
