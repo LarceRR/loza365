@@ -196,6 +196,15 @@
   overflow-wrap: anywhere;
 }
 
+.text strong { font-weight: 650; }
+.text em { font-style: italic; }
+.inlineCode {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #f0eee8;
+  font-size: .92em;
+}
+
 .assistantTyping {
   min-width: 76px;
   padding: 11px 15px 12px;
