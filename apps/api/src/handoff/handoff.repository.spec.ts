@@ -179,7 +179,10 @@ describe('HandoffRepository', () => {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         findFirst: vi.fn().mockResolvedValue({ assignedTo: 'U8' }),
       },
-      conversation: { update: vi.fn() },
+      conversation: {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        update: vi.fn(),
+      },
       message: { create: vi.fn() },
     };
     const prisma = {
@@ -196,6 +199,14 @@ describe('HandoffRepository', () => {
     await expect(repository.resolveTicket('T-1', 'U8')).resolves.toEqual({
       id: 'T-1',
       alreadyResolved: false,
+    });
+    expect(transaction.conversation.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'CHAT-1',
+        status: { in: ['AI_ACTIVE', 'WAITING_FOR_MANAGER', 'MANAGER_ACTIVE'] },
+        OR: [{ assignedManagerId: null }, { assignedManagerId: 'U8' }],
+      },
+      data: { status: 'MANAGER_ACTIVE', assignedManagerId: 'U8' },
     });
     expect(transaction.conversation.update).toHaveBeenCalledWith({
       where: { id: 'CHAT-1' },

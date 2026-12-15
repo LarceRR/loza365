@@ -506,6 +506,18 @@ export class HandoffRepository {
         outcome: 'SUCCESS',
         details: { conversationId: ticket.conversationId },
       });
+      const conversationLocked = await tx.conversation.updateMany({
+        where: {
+          id: ticket.conversationId,
+          status: { in: ['AI_ACTIVE', 'WAITING_FOR_MANAGER', 'MANAGER_ACTIVE'] },
+          OR: [{ assignedManagerId: null }, { assignedManagerId: managerId }],
+        },
+        data: { status: 'MANAGER_ACTIVE', assignedManagerId: managerId },
+      });
+      if (conversationLocked.count !== 1) {
+        throw new ConflictException('Диалог уже ведёт другой менеджер');
+      }
+
       const remainingAssignedTicket = await tx.ticket.findFirst({
         where: {
           conversationId: ticket.conversationId,
