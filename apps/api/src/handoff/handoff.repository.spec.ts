@@ -78,10 +78,10 @@ describe('HandoffRepository', () => {
         status: { in: ['QUEUED', 'PROCESSING', 'RETRYING'] },
       },
       data: {
-        status: 'FAILED',
+        status: 'COMPLETED',
         lockedAt: null,
         lockToken: null,
-        lastErrorCode: 'HANDED_OFF_TO_MANAGER',
+        lastErrorCode: null,
       },
     });
     expect(audit.record).not.toHaveBeenCalled();
