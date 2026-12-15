@@ -73,6 +73,50 @@ describe('ConversationsService', () => {
       questionnaire,
     );
     expect(result.messages).toEqual([welcome]);
+    expect(result.profileId).toBe('U6');
+  });
+
+  it('creates the prebuilt greeting even when the questionnaire tool is unavailable', async () => {
+    const welcome = {
+      id: 'CHAT-100',
+      role: 'SYSTEM',
+      text: 'Здравствуйте! Помогу разобраться с сертификатом, заказом или фотографиями.',
+      meta: {},
+    };
+    const repository = {
+      findActiveForProfile: vi.fn().mockResolvedValue({
+        id: 'CHAT-100',
+        status: 'AI_ACTIVE',
+        messages: [],
+      }),
+      createWelcomeMessage: vi.fn().mockResolvedValue(welcome),
+    };
+    const tools = {
+      execute: vi.fn().mockResolvedValue({ data: { error: 'TOOL_FAILED' } }),
+    };
+    const service = new ConversationsService(
+      repository as unknown as ConversationsRepository,
+      { publishMessage: vi.fn(), publishTask: vi.fn() } as unknown as ConversationsGateway,
+      { requestFromClient: vi.fn() } as unknown as HandoffService,
+      tools as unknown as ToolRegistry,
+    );
+
+    const result = await service.getCurrent(profile);
+
+    expect(repository.createWelcomeMessage).toHaveBeenCalledWith(
+      'CHAT-100',
+      welcome.text,
+      expect.objectContaining({
+        selectionMode: 'single',
+        options: expect.arrayContaining([
+          { id: 'photos', label: 'Проверить фото' },
+          { id: 'order', label: 'Статус заказа' },
+          { id: 'certificate', label: 'Сертификат' },
+          { id: 'manager', label: 'Связаться с менеджером' },
+        ]),
+      }),
+    );
+    expect(result.messages).toEqual([welcome]);
   });
 
   it('accepts a user message and queues AI work without waiting for the model', async () => {
