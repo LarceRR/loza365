@@ -3,6 +3,7 @@ import { ConversationsRepository } from './conversations.repository.js';
 import { ConversationsService } from './conversations.service.js';
 import { ConversationsGateway } from './conversations.gateway.js';
 import { HandoffService } from '../handoff/handoff.service.js';
+import { ToolRegistry } from '../assistant/tool-registry.js';
 
 describe('ConversationsService', () => {
   const profile = {
@@ -30,6 +31,7 @@ describe('ConversationsService', () => {
         { provide: ConversationsRepository, useValue: repository },
         { provide: ConversationsGateway, useValue: { publishMessage: vi.fn(), publishTask: vi.fn() } },
         { provide: HandoffService, useValue: { requestFromClient: vi.fn() } },
+        { provide: ToolRegistry, useValue: { execute: vi.fn() } },
       ],
     }).compile();
 
@@ -71,6 +73,7 @@ describe('ConversationsService', () => {
       repository as unknown as ConversationsRepository,
       realtime as unknown as ConversationsGateway,
       handoff as unknown as HandoffService,
+      { execute: vi.fn() } as unknown as ToolRegistry,
     );
 
     const result = await service.requestManager(profile);
@@ -110,6 +113,7 @@ describe('ConversationsService', () => {
         { provide: ConversationsRepository, useValue: repository },
         { provide: ConversationsGateway, useValue: { publishMessage: vi.fn(), publishTask: vi.fn() } },
         { provide: HandoffService, useValue: { requestFromClient: vi.fn() } },
+        { provide: ToolRegistry, useValue: { execute: vi.fn() } },
       ],
     }).compile();
 
