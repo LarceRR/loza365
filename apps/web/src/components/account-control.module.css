@@ -1,0 +1,114 @@
+.control {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px 5px 5px;
+  border: 1px solid var(--brand-border);
+  border-radius: 999px;
+  background: rgb(255 253 250 / 90%);
+}
+
+.avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand-wine-soft);
+  color: var(--brand-wine);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.identity {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.identity strong {
+  max-width: 170px;
+  overflow: hidden;
+  color: var(--brand-ink);
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identity > span {
+  color: var(--brand-muted);
+  font-size: 10px;
+}
+
+.signOut {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--brand-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.signOut:hover:not(:disabled) {
+  background: var(--brand-wine-soft);
+  color: var(--brand-wine);
+}
+
+.signOut:focus-visible {
+  outline: 2px solid var(--brand-wine);
+  outline-offset: 2px;
+}
+
+.signOut:disabled {
+  cursor: wait;
+  opacity: .5;
+}
+
+@media (max-width: 520px) {
+  .control {
+    gap: 7px;
+    padding: 4px;
+  }
+  .identity {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .identity {
+    display: grid;
+    max-width: 105px;
+  }
+  .identity strong {
+    max-width: 105px;
+    font-size: 10px;
+  }
+  .identity > span { font-size: 9px; }
+  .avatar {
+    width: 31px;
+    height: 31px;
+    flex-basis: 31px;
+    font-size: 10px;
+  }
+  .signOut {
+    width: 29px;
+    min-height: 29px;
+    flex: 0 0 29px;
+    padding: 0;
+  }
+  .signOut span { display: none; }
+}

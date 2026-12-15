@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
+import { ArrowUpRight, Headset, Wifi, WifiOff, MessageCircle } from "lucide-react";
+import { AccountControl } from "../../components/account-control.js";
+import { BrandLockup } from "../../components/brand-lockup.js";
 import styles from "./page.module.css";
 
 type Source = { type: "kb" | "db"; ref: string; title: string };
@@ -39,6 +42,7 @@ type ChatMessage = {
   } | null;
   assistantTask?: AssistantTask | null;
 };
+type SessionUser = { profileId: string; fullName: string; role: "CLIENT" | "MANAGER" };
 type Conversation = {
   id: string;
   status: "AI_ACTIVE" | "WAITING_FOR_MANAGER" | "MANAGER_ACTIVE";
@@ -101,6 +105,8 @@ function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]) {
 export default function ChatPage() {
   const router = useRouter();
   const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -126,6 +132,12 @@ export default function ChatPage() {
       return;
     }
     if (!auth.ok) throw new Error("Не удалось проверить сессию.");
+    const authResult = await auth.json() as { user?: SessionUser };
+    if (!authResult.user) {
+      router.replace("/login");
+      return;
+    }
+    setCurrentUser(authResult.user);
 
     const response = await fetch(`${apiUrl}/chat/conversation`, {
       credentials: "include",
@@ -287,6 +299,24 @@ export default function ChatPage() {
     }
   }
 
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setError("");
+    try {
+      const response = await fetch(apiUrl + "/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Не удалось завершить сеанс.");
+      router.replace("/login");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось завершить сеанс.");
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
   async function requestManager() {
     if (requestingManager || conversation?.status !== 'AI_ACTIVE') return;
     setRequestingManager(true);
@@ -377,22 +407,52 @@ export default function ChatPage() {
       <section className={styles.panel} aria-labelledby="chat-title">
         <header className={styles.header}>
           <div className={styles.heading}>
-            <p className={styles.brand}>Loza365 <span>·</span> Поддержка</p>
-            <h1 id="chat-title">Диалог</h1>
+            <BrandLockup descriptor="Поддержка" compact />
+            <div className={styles.titleRow}>
+              <h1 id="chat-title">Диалог</h1>
+              {conversation && (
+                <span
+                  className={styles.modeBadge}
+                  data-mode={conversation.status}
+                >
+                  <span className={styles.statusDot} />
+                  {conversation.status === "AI_ACTIVE"
+                    ? "Ассистент на связи"
+                    : conversation.status === "WAITING_FOR_MANAGER"
+                      ? "Ожидает менеджера"
+                      : "Менеджер отвечает"}
+                </span>
+              )}
+            </div>
           </div>
           <div className={styles.headerActions}>
-            <a href="/login" className={styles.back}>Сменить профиль</a>
+            <span className={styles.connectionState} data-connected={realtimeConnected}>
+              {realtimeConnected ? <Wifi size={14} /> : <WifiOff size={14} />}
+              <span>{realtimeConnected ? "Онлайн" : "Подключение"}</span>
+            </span>
+            {conversation?.status === "AI_ACTIVE" && (
+              <button
+                type="button"
+                className={styles.managerButton}
+                aria-label="Позвать менеджера"
+                title="Позвать менеджера"
+                onClick={() => void requestManager()}
+                disabled={requestingManager || loading || sending}
+              >
+                <Headset size={16} strokeWidth={1.8} aria-hidden="true" />
+                <span>{requestingManager ? "Передаём…" : "Позвать менеджера"}</span>
+              </button>
+            )}
+            {currentUser && (
+              <AccountControl
+                fullName={currentUser.fullName}
+                role={currentUser.role}
+                onSignOut={() => void signOut()}
+                signingOut={signingOut}
+              />
+            )}
           </div>
         </header>
-
-        {conversation && (
-          <div className={styles.conversationBar}>
-            <span className={styles.statusDot} />
-            <span>{conversation.status === "AI_ACTIVE" ? "Ассистент отвечает" : conversation.status === "WAITING_FOR_MANAGER" ? "Ожидает менеджера" : "Менеджер отвечает"}</span>
-            <span className={styles.conversationHint}>Обычно отвечаем быстро</span>
-            <span className={styles.connectionState} data-connected={realtimeConnected}>{realtimeConnected ? "Онлайн" : "Подключение…"}</span>
-          </div>
-        )}
 
         {error && <p className={styles.error} role="alert">{error}</p>}
 
@@ -413,7 +473,7 @@ export default function ChatPage() {
               >
                 <div className={styles.messageMeta}>
                   <span className={styles.role}>
-                    {message.role === "USER" ? "Вы" : message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" && message.meta?.deliveryStatus !== "FAILED" ? "Система" : "Ассистент"}
+                    {message.role === "USER" ? "Вы" : message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" && message.meta?.deliveryStatus !== "FAILED" ? "Поддержка" : "Ассистент"}
                   </span>
                   <time dateTime={message.sentAt}>
                     {new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
@@ -475,7 +535,7 @@ export default function ChatPage() {
             ))
           ) : (
             <div className={styles.emptyState}>
-              <span className={styles.emptyMark}>L</span>
+              <span className={styles.emptyMark}><MessageCircle size={20} strokeWidth={1.7} aria-hidden="true" /></span>
               <strong>Чем можем помочь?</strong>
               <p>Напишите вопрос о заказе, сертификате или услуге.</p>
             </div>
@@ -500,13 +560,6 @@ export default function ChatPage() {
           <div ref={messagesEndRef} />
         </div>
 
-        <div className={styles.managerRequest}>
-          {conversation?.status === 'AI_ACTIVE' && (
-            <button type="button" onClick={() => void requestManager()} disabled={requestingManager || loading || sending}>
-              {requestingManager ? 'Передаём менеджеру…' : 'Позвать менеджера'}
-            </button>
-          )}
-        </div>
         <form className={styles.composer} onSubmit={sendMessage}>
           <div className={styles.composerField}>
             <label className={styles.srOnly} htmlFor="chat-message">Сообщение</label>
@@ -527,7 +580,7 @@ export default function ChatPage() {
           </div>
           <button type="submit" className={styles.sendButton} disabled={loading || sending || !draft.trim()}>
             {sending ? <><span className={styles.buttonSpinner} /> Отправляем</> : "Отправить"}
-            {!sending && <span aria-hidden="true">↗</span>}
+            {!sending && <ArrowUpRight size={18} strokeWidth={1.9} aria-hidden="true" />}
           </button>
         </form>
       </section>
