@@ -29,7 +29,7 @@ export interface AssistantQuestionnaire {
   id: string;
   question: string;
   selectionMode: 'single' | 'multiple';
-  options: { id: string; label: string; description?: string }[];
+  options: { id: string; label: string; description: string }[];
   submitLabel?: string;
 }
 
