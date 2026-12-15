@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
-import { AlertCircle, CheckCheck, Headset, Send } from "lucide-react";
+import { CheckCheck, Headset, Send } from "lucide-react";
 import { AccountControl } from "../../components/account-control";
 import styles from "./page.module.css";
 
@@ -664,13 +664,10 @@ export default function ChatPage() {
                   {message.role === "USER" && (
                     <span
                       className={styles.deliveryState}
-                      data-failed={message.assistantTask?.status === "FAILED"}
-                      aria-label={message.assistantTask?.status === "FAILED" ? "Ошибка отправки" : "Отправлено"}
-                      title={message.assistantTask?.status === "FAILED" ? "Ошибка отправки" : "Отправлено"}
+                      aria-label="Отправлено"
+                      title="Отправлено"
                     >
-                      {message.assistantTask?.status === "FAILED"
-                        ? <AlertCircle size={12} strokeWidth={2} aria-hidden="true" />
-                        : <CheckCheck size={12} strokeWidth={2.1} aria-hidden="true" />}
+                      <CheckCheck size={12} strokeWidth={2.1} aria-hidden="true" />
                     </span>
                   )}
                 </div>
