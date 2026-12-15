@@ -335,11 +335,11 @@ export default function ManagerPage() {
                   </span>
                   <span className={styles.ticketTitle}>{title}</span>
                   <span className={styles.ticketPreview}>{latest?.text ?? "Нет сообщений"}</span>
-                  <span className={styles.ticketBottom}>
+                  <span className={`${styles.ticketBottom} ${ticket.priority === "URGENT" ? styles.ticketBottomUrgent : ""}`}>
                     <span className={styles.ticketStatus} data-status={ticket.status} aria-label={ticket.status === "OPEN" ? "Новое" : "В работе"} />
                     <span>#{ticket.number}</span>
-                    {ticket.priority === "URGENT" && <span className={styles.urgentTag}><AlertCircle size={11} aria-hidden="true" /> Срочно</span>}
                     {ticket.assignedTo === null && <span className={styles.unassigned}>Не назначено</span>}
+                    {ticket.priority === "URGENT" && <span className={styles.urgentTag}><AlertCircle size={11} aria-hidden="true" /> Срочно</span>}
                   </span>
                 </button>
                 );
