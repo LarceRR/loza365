@@ -508,7 +508,7 @@ export default function ManagerPage() {
 }
 
 function renderInlineMarkdown(value: string): ReactNode {
-  const pattern = /(\*\*[^*\n]+?\*\*|__[^_\n]+?|`[^`\n]+`|\*[^*\n]+?\*|_[^_\\n]+?_)/g;
+  const pattern = /(\*\*[^*\n]+?\*\*|__[^_\n]+?__|`[^`\n]+`|\*[^*\n]+?\*|_[^_\n]+?_)/g;
   const nodes: ReactNode[] = [];
   let cursor = 0;
   let index = 0;
