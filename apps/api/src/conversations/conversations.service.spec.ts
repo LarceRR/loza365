@@ -18,10 +18,10 @@ describe('ConversationsService', () => {
       question: 'С чего начнём?',
       selectionMode: 'single' as const,
       options: [
-        { id: 'photos', label: 'Проверить фото' },
-        { id: 'order', label: 'Статус заказа' },
-        { id: 'certificate', label: 'Сертификат' },
-        { id: 'manager', label: 'Связаться с менеджером' },
+        { id: 'photos', label: 'Проверить фото', description: 'Разобраться, почему фотографии не отображаются.' },
+        { id: 'order', label: 'Статус заказа', description: 'Узнать текущий статус и этап выполнения заказа.' },
+        { id: 'certificate', label: 'Сертификат', description: 'Посмотреть сведения о вашем сертификате.' },
+        { id: 'manager', label: 'Связаться с менеджером', description: 'Передать вопрос сотруднику службы поддержки.' },
       ],
     };
     const welcome = {
@@ -61,10 +61,10 @@ describe('ConversationsService', () => {
       question: 'С чего начнём?',
       selectionMode: 'single',
       options: [
-        { id: 'photos', label: 'Проверить фото' },
-        { id: 'order', label: 'Статус заказа' },
-        { id: 'certificate', label: 'Сертификат' },
-        { id: 'manager', label: 'Связаться с менеджером' },
+        { id: 'photos', label: 'Проверить фото', description: 'Разобраться, почему фотографии не отображаются.' },
+        { id: 'order', label: 'Статус заказа', description: 'Узнать текущий статус и этап выполнения заказа.' },
+        { id: 'certificate', label: 'Сертификат', description: 'Посмотреть сведения о вашем сертификате.' },
+        { id: 'manager', label: 'Связаться с менеджером', description: 'Передать вопрос сотруднику службы поддержки.' },
       ],
     });
     expect(repository.createWelcomeMessage).toHaveBeenCalledWith(
@@ -109,10 +109,10 @@ describe('ConversationsService', () => {
       expect.objectContaining({
         selectionMode: 'single',
         options: expect.arrayContaining([
-          { id: 'photos', label: 'Проверить фото' },
-          { id: 'order', label: 'Статус заказа' },
-          { id: 'certificate', label: 'Сертификат' },
-          { id: 'manager', label: 'Связаться с менеджером' },
+          { id: 'photos', label: 'Проверить фото', description: 'Разобраться, почему фотографии не отображаются.' },
+          { id: 'order', label: 'Статус заказа', description: 'Узнать текущий статус и этап выполнения заказа.' },
+          { id: 'certificate', label: 'Сертификат', description: 'Посмотреть сведения о вашем сертификате.' },
+          { id: 'manager', label: 'Связаться с менеджером', description: 'Передать вопрос сотруднику службы поддержки.' },
         ]),
       }),
     );
