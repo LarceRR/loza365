@@ -8,6 +8,7 @@ import { AccountControl } from "../../components/account-control";
 import { BrandLockup } from "../../components/brand-lockup";
 import styles from "./page.module.css";
 
+type Source = { type: "kb" | "db"; ref: string; title: string };
 type SessionUser = { profileId: string; fullName: string; role: "CLIENT" | "MANAGER" };
 
 type QueueTicket = {
@@ -39,6 +40,7 @@ type TicketDetail = Omit<QueueTicket, "conversation"> & {
       text: string;
       sentAt: string;
       sender: { fullName: string } | null;
+      meta: { sources?: Source[] } | null;
     }[];
   };
 };
@@ -439,6 +441,14 @@ export default function ManagerPage() {
                             </span>
                           )}
                         </div>
+                        {message.meta?.sources && message.meta.sources.length > 0 && (
+                          <div className={styles.sources}>
+                            <span>Проверенные данные</span>
+                            <ul>{message.meta.sources.map((source) => (
+                              <li key={`${source.type}:${source.ref}`}>{source.title}</li>
+                            ))}</ul>
+                          </div>
+                        )}
                       </article>
                     )}
                   </Fragment>
