@@ -19,12 +19,7 @@ const questionnaireSchema = z.object({
     description: z.string().trim().max(180).optional(),
   }).strict()).min(2).max(8),
   submitLabel: z.string().trim().min(1).max(40).optional(),
-}).strict().superRefine((value, context) => {
-  const ids = value.options.map((option) => option.id);
-  if (new Set(ids).size !== ids.length) {
-    context.addIssue({ code: 'custom', message: 'Option ids must be unique', path: ['options'] });
-  }
-});
+}).strict();
 
 const searchKnowledgeSchema = z
   .object({ query: z.string().min(1).max(300) })
@@ -85,12 +80,18 @@ export class AssistantTools {
         name: 'questionnaire',
         description: 'Ask the customer a clarification question using a native choice card. ALWAYS use this tool instead of asking a clarification question in plain text. Use selectionMode=single when exactly one answer is needed, or multiple when several answers may apply. Generate concise, mutually clear options yourself when the question is general. When choices depend on certificates, orders, or other stored data, call the relevant read tools first and build options only from their returned records. Never ask the customer to type an identifier, name, or explanation manually; provide useful choices and a safe “Не уверен(а)” option when appropriate. Do not invent database records.',
         schema: questionnaireSchema,
-        execute: async (_context, input) => ({
-          data: {
-            status: 'ready',
-            questionnaire: { id: randomUUID(), ...input },
-          },
-        }),
+        execute: async (_context, input) => {
+          const ids = input.options.map((option) => option.id);
+          if (new Set(ids).size !== ids.length) {
+            return { data: { status: 'invalid_options' } };
+          }
+          return {
+            data: {
+              status: 'ready',
+              questionnaire: { id: randomUUID(), ...input },
+            },
+          };
+        },
       }),
       defineAssistantTool({
         name: 'search_knowledge',
