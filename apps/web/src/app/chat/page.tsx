@@ -137,6 +137,7 @@ export default function ChatPage() {
   const [error, setError] = useState("");
   const [actingOnChange, setActingOnChange] = useState<string | null>(null);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const [connectionIssue, setConnectionIssue] = useState(false);
   const [questionnaireSelections, setQuestionnaireSelections] = useState<Record<string, string[]>>({});
   const messagesRef = useRef<ChatMessage[]>([]);
   const conversationIdRef = useRef<string | null>(null);
@@ -262,12 +263,19 @@ export default function ChatPage() {
     };
     const onConnect = () => {
       setRealtimeConnected(true);
+      setConnectionIssue(false);
       void loadConversation().catch(() => {
         // A later reconnect performs another authoritative REST synchronization.
       });
     };
-    const onDisconnect = () => setRealtimeConnected(false);
-    const onConnectError = () => setRealtimeConnected(false);
+    const onDisconnect = () => {
+      setRealtimeConnected(false);
+      setConnectionIssue(true);
+    };
+    const onConnectError = () => {
+      setRealtimeConnected(false);
+      setConnectionIssue(true);
+    };
 
     socket.on("chat:message", onMessage);
     socket.on("chat:task", onTask);
@@ -508,11 +516,11 @@ export default function ChatPage() {
             <div className={styles.chatHeadingText}>
               <h1 id="chat-title">Поддержка Loza365</h1>
               <p className={styles.chatStatus}>
-                {conversation?.status === "WAITING_FOR_MANAGER" || conversation?.status === "MANAGER_ACTIVE"
-                  ? "Менеджер уведомлён"
-                  : realtimeConnected
-                    ? "Ассистент отвечает сразу"
-                    : "Нет соединения. Переподключаемся…"}
+                {connectionIssue
+                  ? "Нет соединения. Переподключаемся…"
+                  : conversation?.status === "WAITING_FOR_MANAGER" || conversation?.status === "MANAGER_ACTIVE"
+                    ? "Менеджер уведомлён"
+                    : "Ассистент отвечает сразу"}
               </p>
             </div>
           </div>
