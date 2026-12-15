@@ -16,7 +16,7 @@ const questionnaireSchema = z.object({
   options: z.array(z.object({
     id: z.string().trim().min(1).max(40).regex(/^[a-z0-9_-]+$/),
     label: z.string().trim().min(1).max(100),
-    description: z.string().trim().max(180).optional(),
+    description: z.string().trim().min(5).max(180),
   }).strict()).min(2).max(8),
   submitLabel: z.string().trim().min(1).max(40).optional(),
 }).strict();
@@ -78,7 +78,7 @@ export class AssistantTools {
     return [
       defineAssistantTool({
         name: 'questionnaire',
-        description: 'Ask the customer a clarification question using a native choice card. ALWAYS use this tool instead of asking a clarification question in plain text. Use selectionMode=single when exactly one answer is needed, or multiple when several answers may apply. Generate concise, mutually clear options yourself when the question is general. When choices depend on certificates, orders, or other stored data, call the relevant read tools first and build options only from their returned records. Never ask the customer to type an identifier, name, or explanation manually; provide useful choices and a safe “Не уверен(а)” option when appropriate. Do not invent database records.',
+        description: 'Ask the customer a clarification question using a native choice card. ALWAYS use this tool instead of asking a clarification question in plain text. Use selectionMode=single when exactly one answer is needed, or multiple when several answers may apply. Generate 2–6 concise, mutually clear options. EVERY option MUST include a short, specific description (one brief sentence, ideally 4–12 words) explaining what this choice does, what the customer will get, or what happens next. Do not merely repeat the option label; make each description distinct and relevant to that option. When choices depend on certificates, orders, or other stored data, call the relevant read tools first and build options only from their returned records; descriptions must identify the actual record or next step without inventing details. Never ask the customer to type an identifier, name, or explanation manually; provide useful choices and a safe “Не уверен(а)” option when appropriate. Do not invent database records.',
         schema: questionnaireSchema,
         execute: async (_context, input) => {
           const ids = input.options.map((option) => option.id);
