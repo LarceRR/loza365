@@ -1,5 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import type { AssistantQuestionnaire } from '../assistant/assistant.types.js';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -17,6 +18,7 @@ type AssistantReply = {
   text: string;
   sources: unknown[];
   confirmationCard?: unknown;
+  questionnaire?: AssistantQuestionnaire;
 };
 
 const taskStatusSelect = {
@@ -84,6 +86,23 @@ export class ConversationsRepository {
       ...conversation,
       messages: conversation.messages.map(serializeMessage),
     };
+  }
+
+  async createWelcomeMessage(conversationId: string, text: string, questionnaire: AssistantQuestionnaire) {
+    const message = await this.prisma.message.upsert({
+      where: { id: conversationId },
+      create: {
+        id: conversationId,
+        conversationId,
+        role: 'SYSTEM',
+        text,
+        sentAt: new Date(),
+        meta: { questionnaire } as Prisma.InputJsonValue,
+      },
+      update: {},
+      select: messageSelect,
+    });
+    return serializeMessage(message);
   }
 
   async enqueueUserMessage(input: {
@@ -374,6 +393,7 @@ export class ConversationsRepository {
             ...(reply.confirmationCard
               ? { confirmationCard: reply.confirmationCard }
               : {}),
+            ...(reply.questionnaire ? { questionnaire: reply.questionnaire } : {}),
           } as Prisma.InputJsonValue,
         },
         select: messageSelect,
