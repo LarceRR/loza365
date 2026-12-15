@@ -621,21 +621,52 @@
 .quickReplies {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 9px 22px 0;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 22px 12px;
+  border-top: 1px solid var(--brand-border-soft);
+  background: #fcfaf7;
+}
+.quickRepliesLabel {
+  flex: 0 0 100%;
+  margin-bottom: 1px;
+  color: var(--brand-wine);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .01em;
 }
 .quickReplies button {
-  min-height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--brand-border);
-  border-radius: 7px;
+  display: inline-flex;
+  min-height: 40px;
+  max-width: min(100%, 360px);
+  align-items: center;
+  justify-content: center;
+  padding: 8px 13px;
+  border: 1px solid #dfcfca;
+  border-radius: 9px;
   background: #fff;
-  color: var(--brand-muted);
+  color: var(--brand-ink);
   font: inherit;
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 1px 2px rgb(75 42 39 / 5%);
   cursor: pointer;
+  transition: border-color .16s ease, background-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
 }
-.quickReplies button:hover { border-color: var(--brand-wine); color: var(--brand-wine); }
+.quickReplies button:hover {
+  border-color: var(--brand-wine);
+  background: var(--brand-wine-soft);
+  color: var(--brand-wine-dark);
+  box-shadow: 0 2px 6px rgb(75 42 39 / 8%);
+}
+.quickReplies button:active { transform: translateY(1px); }
+.quickReplies button:focus-visible {
+  outline: 2px solid var(--brand-wine);
+  outline-offset: 2px;
+}
 .composer textarea { resize: none; }
 @media(max-width:800px) {
   .detailHeader { flex-direction: row; align-items: flex-start; }
