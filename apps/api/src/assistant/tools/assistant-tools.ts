@@ -10,6 +10,17 @@ import { HandoffService } from '../../handoff/handoff.service.js';
 import { defineAssistantTool } from '../assistant.types.js';
 import type { AssistantTool } from '../assistant.types.js';
 
+const orderStatusLabels: Record<string, string> = {
+  COMPLETED: 'Выполнен',
+  ISSUED: 'Выдан',
+  AWAITING_PAYMENT: 'Ожидает оплаты',
+};
+
+const paymentStatusLabels: Record<string, string> = {
+  PAID: 'Оплачено',
+  PENDING: 'Ожидает оплаты',
+};
+
 const questionnaireSchema = z.object({
   question: z.string().trim().min(2).max(300),
   selectionMode: z.enum(['single', 'multiple']),
@@ -166,7 +177,14 @@ export class AssistantTools {
                   },
                 ]
               : [];
-          return { data: result, sources };
+          const clientData = 'error' in result
+            ? result
+            : {
+                ...result,
+                status: orderStatusLabels[result.status] ?? 'Статус уточняется',
+                paymentStatus: paymentStatusLabels[result.paymentStatus] ?? 'Статус оплаты уточняется',
+              };
+          return { data: clientData, sources };
         },
       }),
       defineAssistantTool({
