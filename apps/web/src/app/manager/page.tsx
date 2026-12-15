@@ -40,7 +40,7 @@ type TicketDetail = Omit<QueueTicket, "conversation"> & {
       text: string;
       sentAt: string;
       sender: { fullName: string } | null;
-      meta: { sources?: Source[]; questionnaire?: unknown; deliveryStatus?: "FAILED" } | null;
+      meta: { sources?: Source[]; questionnaire?: unknown; proactive?: boolean; deliveryStatus?: "FAILED" } | null;
     }[];
   };
 };
@@ -408,7 +408,6 @@ export default function ManagerPage() {
                   const showSender = message.role !== "USER" && message.role !== "SYSTEM"
                     && (!previous || previous.role !== message.role);
                   const isSystemNotice = message.role === "SYSTEM"
-                    && !message.meta?.questionnaire
                     && message.meta?.deliveryStatus !== "FAILED";
                   return (
                   <Fragment key={message.id}>
@@ -425,10 +424,10 @@ export default function ManagerPage() {
                           message.role === "USER" ? styles.clientMessage : "",
                           message.role === "MANAGER" ? styles.managerMessage : "",
                           message.role === "ASSISTANT" ? styles.assistantMessage : "",
-                          message.role === "SYSTEM" && message.meta?.questionnaire ? styles.welcomeMessage : "",
+                          message.meta?.proactive ? styles.welcomeMessage : "",
                         ].filter(Boolean).join(" ")}
                       >
-                        {showSender && (
+                        {showSender && !message.meta?.proactive && (
                           <div className={styles.messageMeta}>
                             <strong>{message.role === "MANAGER" ? message.sender?.fullName ?? "Менеджер" : "Ассистент"}</strong>
                           </div>
