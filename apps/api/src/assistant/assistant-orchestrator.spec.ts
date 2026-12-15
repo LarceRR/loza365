@@ -71,8 +71,8 @@ describe('AssistantOrchestrator', () => {
             question: 'Где именно пропали фотографии?',
             selectionMode: 'single',
             options: [
-              { id: 'cabinet', label: 'В личном кабинете' },
-              { id: 'telegram', label: 'В Telegram' },
+              { id: 'cabinet', label: 'В личном кабинете', description: 'Проверить фотографии в вашем кабинете.' },
+              { id: 'telegram', label: 'В Telegram', description: 'Проверить отправку фотографий в мессенджер.' },
             ],
           }),
         }],
@@ -89,8 +89,8 @@ describe('AssistantOrchestrator', () => {
             question: 'Где именно пропали фотографии?',
             selectionMode: 'single',
             options: [
-              { id: 'cabinet', label: 'В личном кабинете' },
-              { id: 'telegram', label: 'В Telegram' },
+              { id: 'cabinet', label: 'В личном кабинете', description: 'Проверить фотографии в вашем кабинете.' },
+              { id: 'telegram', label: 'В Telegram', description: 'Проверить отправку фотографий в мессенджер.' },
             ],
           },
         },
@@ -115,8 +115,8 @@ describe('AssistantOrchestrator', () => {
       question: 'Где именно пропали фотографии?',
       selectionMode: 'single',
       options: [
-        { id: 'cabinet', label: 'В личном кабинете' },
-        { id: 'telegram', label: 'В Telegram' },
+        { id: 'cabinet', label: 'В личном кабинете', description: 'Проверить фотографии в вашем кабинете.' },
+        { id: 'telegram', label: 'В Telegram', description: 'Проверить отправку фотографий в мессенджер.' },
       ],
     });
     await module.close();
