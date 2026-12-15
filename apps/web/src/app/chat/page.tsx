@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
-import { ArrowUpRight, Headset, Wifi, WifiOff, MessageCircle } from "lucide-react";
+import { ArrowUpRight, Headset, MessageCircle } from "lucide-react";
 import { AccountControl } from "../../components/account-control.js";
-import { BrandLockup } from "../../components/brand-lockup.js";
 import styles from "./page.module.css";
 
 type Source = { type: "kb" | "db"; ref: string; title: string };
@@ -18,6 +17,13 @@ type AssistantTask = {
   maxAttempts: number;
   availableAt: string;
   lastErrorCode: string | null;
+};
+type Questionnaire = {
+  id: string;
+  question: string;
+  selectionMode: "single" | "multiple";
+  options: { id: string; label: string; description?: string }[];
+  submitLabel?: string;
 };
 type ConfirmationCard = {
   actionId: string;
@@ -38,6 +44,7 @@ type ChatMessage = {
   meta: {
     sources?: Source[];
     confirmationCard?: ConfirmationCard;
+    questionnaire?: Questionnaire;
     deliveryStatus?: "FAILED";
   } | null;
   assistantTask?: AssistantTask | null;
@@ -58,6 +65,22 @@ type SendResponse = {
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const activeTaskStatuses = new Set<TaskStatus>(["QUEUED", "PROCESSING", "RETRYING"]);
+
+function isSameDay(left: string, right: string) {
+  const a = new Date(left);
+  const b = new Date(right);
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+function formatDayLabel(value: string) {
+  const date = new Date(value);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (isSameDay(value, today.toISOString())) return "Сегодня";
+  if (isSameDay(value, yesterday.toISOString())) return "Вчера";
+  return date.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: date.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+}
 
 function preferTaskUpdate(current: AssistantTask | null | undefined, incoming: AssistantTask | null | undefined) {
   if (!current) return incoming ?? null;
@@ -114,7 +137,11 @@ export default function ChatPage() {
   const [error, setError] = useState("");
   const [actingOnChange, setActingOnChange] = useState<string | null>(null);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const [questionnaireSelections, setQuestionnaireSelections] = useState<Record<string, string[]>>({});
   const messagesRef = useRef<ChatMessage[]>([]);
+  const conversationIdRef = useRef<string | null>(null);
+  const profileIdRef = useRef<string | null>(null);
+  const loadRequestRef = useRef(0);
   const requestRef = useRef<{ id: string; text: string } | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -126,7 +153,11 @@ export default function ChatPage() {
   }, []);
 
   const loadConversation = useCallback(async () => {
-    const auth = await fetch(`${apiUrl}/auth/me`, { credentials: "include" });
+    const requestId = ++loadRequestRef.current;
+    const auth = await fetch(`${apiUrl}/auth/me`, {
+      credentials: "include",
+      cache: "no-store",
+    });
     if (auth.status === 401) {
       router.replace("/login");
       return;
@@ -137,6 +168,19 @@ export default function ChatPage() {
       router.replace("/login");
       return;
     }
+    if (requestId !== loadRequestRef.current) return;
+
+    const nextProfileId = authResult.user.profileId;
+    if (profileIdRef.current !== nextProfileId) {
+      messagesRef.current = [];
+      conversationIdRef.current = null;
+      requestRef.current = null;
+      setConversation(null);
+      setDraft("");
+      setQuestionnaireSelections({});
+      setError("");
+    }
+    profileIdRef.current = nextProfileId;
     setCurrentUser(authResult.user);
 
     const response = await fetch(`${apiUrl}/chat/conversation`, {
@@ -144,13 +188,19 @@ export default function ChatPage() {
       cache: "no-store",
     });
     if (!response.ok) throw new Error("Не удалось загрузить диалог.");
-    const result = (await response.json()) as Conversation;
-    const mergedMessages = messagesRef.current.length
+    const result = await response.json() as Conversation;
+    if (requestId !== loadRequestRef.current) return;
+
+    // Message cache is scoped to one conversation only. Never merge across
+    // profile/account switches, even when requests finish out of order.
+    const sameConversation = conversationIdRef.current === result.id;
+    const nextMessages = sameConversation
       ? mergeMessages(messagesRef.current, result.messages)
       : result.messages;
-    messagesRef.current = mergedMessages;
-    setConversation({ ...result, messages: mergedMessages });
-  }, [router]);
+    conversationIdRef.current = result.id;
+    messagesRef.current = nextMessages;
+    setConversation({ ...result, messages: nextMessages });
+  }, [router]);  }, [router]);
 
   useEffect(() => {
     let active = true;
@@ -205,10 +255,10 @@ export default function ChatPage() {
     });
 
     const onMessage = (event: { conversationId: string; message: ChatMessage }) => {
-      if (event.conversationId === conversation.id) applyMessages([event.message]);
+      if (event.conversationId === conversationIdRef.current) applyMessages([event.message]);
     };
     const onTask = (event: { conversationId: string; task: AssistantTask }) => {
-      if (event.conversationId === conversation.id) applyTaskUpdate(event.task);
+      if (event.conversationId === conversationIdRef.current) applyTaskUpdate(event.task);
     };
     const onConnect = () => {
       setRealtimeConnected(true);
@@ -309,6 +359,11 @@ export default function ChatPage() {
         credentials: "include",
       });
       if (!response.ok) throw new Error("Не удалось завершить сеанс.");
+      messagesRef.current = [];
+      conversationIdRef.current = null;
+      profileIdRef.current = null;
+      setConversation(null);
+      setCurrentUser(null);
       router.replace("/login");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Не удалось завершить сеанс.");
@@ -339,9 +394,8 @@ export default function ChatPage() {
     }
   }
 
-  async function sendMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = draft.trim();
+  async function sendText(rawText: string, clearComposer: boolean) {
+    const text = rawText.trim();
     if (!text || sending) return;
 
     const requestId = requestRef.current?.text === text
@@ -362,27 +416,70 @@ export default function ChatPage() {
         router.replace("/login");
         return;
       }
-      const result = (await response.json().catch(() => null)) as SendResponse | null;
+      const result = await response.json().catch(() => null) as SendResponse | null;
       if (!response.ok || !result?.accepted) {
         throw new Error(response.status === 429
           ? "Слишком много сообщений подряд. Подождите немного и повторите."
           : "Не удалось подтвердить приём сообщения. Текст остался в поле.");
       }
 
+      if (conversationIdRef.current && result.conversationId !== conversationIdRef.current) {
+        messagesRef.current = [];
+        conversationIdRef.current = null;
+        setConversation(null);
+        await loadConversation();
+        throw new Error("Профиль или диалог изменился. История обновлена, отправьте ответ ещё раз.");
+      }
+
       applyMessages(result.messages);
-      setDraft("");
       requestRef.current = null;
-      requestAnimationFrame(() => {
-        if (composerRef.current) composerRef.current.style.height = "auto";
-      });
+      setQuestionnaireSelections({});
+      if (clearComposer) {
+        setDraft("");
+        requestAnimationFrame(() => {
+          if (composerRef.current) composerRef.current.style.height = "auto";
+        });
+      }
     } catch (sendError) {
       setError(sendError instanceof Error
         ? sendError.message
         : "Не удалось отправить сообщение. Текст остался в поле.");
     } finally {
       setSending(false);
-      composerRef.current?.focus();
+      if (clearComposer) composerRef.current?.focus();
     }
+  }
+
+  function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void sendText(draft, true);
+  }
+
+  function handleQuestionnaireOption(questionnaire: Questionnaire, optionId: string) {
+    if (sending) return;
+    if (questionnaire.selectionMode === "single") {
+      const option = questionnaire.options.find((item) => item.id === optionId);
+      if (option) void sendText(option.label, false);
+      return;
+    }
+    setQuestionnaireSelections((current) => {
+      const selected = current[questionnaire.id] ?? [];
+      return {
+        ...current,
+        [questionnaire.id]: selected.includes(optionId)
+          ? selected.filter((item) => item !== optionId)
+          : [...selected, optionId],
+      };
+    });
+  }
+
+  function submitQuestionnaire(questionnaire: Questionnaire) {
+    const selected = new Set(questionnaireSelections[questionnaire.id] ?? []);
+    const answer = questionnaire.options
+      .filter((option) => selected.has(option.id))
+      .map((option) => option.label)
+      .join("; ");
+    if (answer) void sendText(answer, false);
   }
 
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -407,46 +504,35 @@ export default function ChatPage() {
       <section className={styles.panel} aria-labelledby="chat-title">
         <header className={styles.header}>
           <div className={styles.heading}>
-            <BrandLockup descriptor="Поддержка" compact />
-            <div className={styles.titleRow}>
-              <h1 id="chat-title">Диалог</h1>
-              {conversation && (
-                <span
-                  className={styles.modeBadge}
-                  data-mode={conversation.status}
-                >
-                  <span className={styles.statusDot} />
-                  {conversation.status === "AI_ACTIVE"
-                    ? "Ассистент на связи"
-                    : conversation.status === "WAITING_FOR_MANAGER"
-                      ? "Ожидает менеджера"
-                      : "Менеджер отвечает"}
-                </span>
-              )}
+            <span className={styles.chatBrandMark} aria-hidden="true" />
+            <div className={styles.chatHeadingText}>
+              <h1 id="chat-title">Поддержка Loza365</h1>
+              <p className={styles.chatStatus}>
+                {conversation?.status === "WAITING_FOR_MANAGER" || conversation?.status === "MANAGER_ACTIVE"
+                  ? "Менеджер уведомлён"
+                  : realtimeConnected
+                    ? "Ассистент отвечает сразу"
+                    : "Нет соединения. Переподключаемся…"}
+              </p>
             </div>
           </div>
           <div className={styles.headerActions}>
-            <span className={styles.connectionState} data-connected={realtimeConnected}>
-              {realtimeConnected ? <Wifi size={14} /> : <WifiOff size={14} />}
-              <span>{realtimeConnected ? "Онлайн" : "Подключение"}</span>
-            </span>
-            {conversation?.status === "AI_ACTIVE" && (
+            {conversation?.status === "AI_ACTIVE" ? (
               <button
                 type="button"
                 className={styles.managerButton}
-                aria-label="Позвать менеджера"
-                title="Позвать менеджера"
                 onClick={() => void requestManager()}
                 disabled={requestingManager || loading || sending}
               >
                 <Headset size={16} strokeWidth={1.8} aria-hidden="true" />
-                <span>{requestingManager ? "Передаём…" : "Позвать менеджера"}</span>
+                <span>{requestingManager ? "Передаём…" : "Связаться с менеджером"}</span>
               </button>
+            ) : (
+              <span className={styles.managerNotified}>Менеджер уведомлён</span>
             )}
             {currentUser && (
               <AccountControl
                 fullName={currentUser.fullName}
-                role={currentUser.role}
                 onSignOut={() => void signOut()}
                 signingOut={signingOut}
               />
@@ -460,26 +546,72 @@ export default function ChatPage() {
           {loading ? (
             <p className={styles.placeholder}>Загружаем историю диалога…</p>
           ) : conversation?.messages.length ? (
-            conversation.messages.map((message) => (
+            conversation.messages.map((message, index) => {
+              const previous = conversation.messages[index - 1];
+              const showDate = !previous || !isSameDay(previous.sentAt, message.sentAt);
+              const showSender = message.role !== "USER" && (!previous || previous.role !== message.role);
+              const hasResponse = conversation.messages.some((item) => item.role === "USER" && BigInt(item.sequence) > BigInt(message.sequence));
+              const previousUserMessage = conversation.messages.slice(0, index).reverse().find((item) => item.role === "USER");
+              return (
+              <Fragment key={message.id}>
+                {showDate && <div className={styles.dayDivider}><span>{formatDayLabel(message.sentAt)}</span></div>}
+
               <article
                 className={[
                   styles.message,
                   message.role === "USER" ? styles.userMessage : "",
-                  message.role === "SYSTEM" && message.meta?.deliveryStatus !== "FAILED"
-                    ? styles.systemMessage
-                    : "",
+                  message.role === "ASSISTANT" ? styles.assistantMessage : "",
+                  message.role === "MANAGER" ? styles.managerReply : "",
+                  message.role === "SYSTEM" && message.meta?.questionnaire ? styles.welcomeMessage : "",
+                  message.role === "SYSTEM" && !message.meta?.questionnaire && message.meta?.deliveryStatus !== "FAILED" ? styles.systemMessage : "",
                 ].filter(Boolean).join(" ")}
-                key={message.id}
               >
                 <div className={styles.messageMeta}>
-                  <span className={styles.role}>
-                    {message.role === "USER" ? "Вы" : message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" && message.meta?.deliveryStatus !== "FAILED" ? "Поддержка" : "Ассистент"}
-                  </span>
+                  {showSender && <span className={styles.role}>{message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" ? "Поддержка" : "Ассистент"}</span>}
                   <time dateTime={message.sentAt}>
                     {new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
                   </time>
                 </div>
                 <p className={styles.text}>{message.text}</p>
+
+                {message.meta?.questionnaire && !hasResponse && (
+                  <section className={styles.questionnaire} aria-label="Варианты ответа">
+                    <strong className={styles.questionnaireQuestion}>{message.meta.questionnaire.question}</strong>
+                    <div className={styles.questionnaireOptions}>
+                      {message.meta.questionnaire.options.map((option) => {
+                        const selected = (questionnaireSelections[message.meta!.questionnaire!.id] ?? []).includes(option.id);
+                        return (
+                          <button
+                            type="button"
+                            key={option.id}
+                            className={selected ? styles.questionnaireOptionSelected : styles.questionnaireOption}
+                            aria-pressed={selected}
+                            disabled={sending}
+                            onClick={() => handleQuestionnaireOption(message.meta!.questionnaire!, option.id)}
+                          >
+                            <span>{option.label}</span>
+                            {option.description && <small>{option.description}</small>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {message.meta.questionnaire.selectionMode === "multiple" && (
+                      <button
+                        type="button"
+                        className={styles.questionnaireSubmit}
+                        disabled={sending || !(questionnaireSelections[message.meta.questionnaire.id] ?? []).length}
+                        onClick={() => submitQuestionnaire(message.meta!.questionnaire!)}
+                      >
+                        {sending ? "Отправляем…" : message.meta.questionnaire.submitLabel ?? "Продолжить"}
+                      </button>
+                    )}
+                  </section>
+                )}
+                {message.meta?.deliveryStatus === "FAILED" && previousUserMessage && (
+                  <button type="button" className={styles.retryButton} disabled={sending} onClick={() => void sendText(previousUserMessage.text, false)}>
+                    Повторить отправку
+                  </button>
+                )}
 
                 {message.meta?.sources && message.meta.sources.length > 0 && (
                   <div className={styles.sources}>
@@ -532,12 +664,14 @@ export default function ChatPage() {
                   </section>
                 )}
               </article>
-            ))
+            </Fragment>
+              );
+            })
           ) : (
             <div className={styles.emptyState}>
               <span className={styles.emptyMark}><MessageCircle size={20} strokeWidth={1.7} aria-hidden="true" /></span>
               <strong>Чем можем помочь?</strong>
-              <p>Напишите вопрос о заказе, сертификате или услуге.</p>
+              <p>Помогу с сертификатом, заказом или фотографиями. Выберите действие выше или напишите, что случилось.</p>
             </div>
           )}
           {conversation?.status === "AI_ACTIVE" && conversation.messages.some(
@@ -570,12 +704,12 @@ export default function ChatPage() {
               maxLength={2_000}
               onChange={(event) => handleDraftChange(event.target.value)}
               onKeyDown={handleComposerKeyDown}
-              placeholder={conversation?.status === "AI_ACTIVE" ? "Напишите сообщение…" : "Напишите сообщение менеджеру…"}
+              placeholder={conversation?.status === "AI_ACTIVE" ? "Напишите, чем помочь…" : "Напишите сообщение менеджеру…"}
               disabled={loading || sending}
               rows={1}
             />
             <div className={styles.composerMeta}>
-              <span>{draft.length.toLocaleString("ru-RU")} / 2 000</span>
+              {2_000 - draft.length <= 200 && <span>Осталось {2_000 - draft.length} символов</span>}
             </div>
           </div>
           <button type="submit" className={styles.sendButton} disabled={loading || sending || !draft.trim()}>
