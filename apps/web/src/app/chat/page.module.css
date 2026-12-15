@@ -851,3 +851,5 @@
   color: var(--brand-wine);
   font-weight: 700;
 }
+
+.chatStatusOffline::before { background: var(--brand-wine); }
