@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import { Fragment } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, ClipboardList, Hand, MessageCircle, Send, UserRound } from "lucide-react";
 import { AccountControl } from "../../components/account-control.js";
@@ -52,7 +53,8 @@ export default function ManagerPage() {
   const [signingOut, setSigningOut] = useState(false);
   const [managerId, setManagerId] = useState<string | null>(null);
   const [tickets, setTickets] = useState<QueueTicket[]>([]);
-  const [filter, setFilter] = useState<"ALL" | "OPEN" | "IN_PROGRESS">("ALL");
+  const [filter, setFilter] = useState<"MINE" | "NEW" | "ALL">("ALL");
+  const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<TicketDetail | null>(null);
   const [draft, setDraft] = useState("");
@@ -60,6 +62,7 @@ export default function ManagerPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const messageRequestRef = useRef<{ id: string; text: string; ticketId: string } | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const loadQueue = useCallback(async () => {
     const response = await fetch(apiUrl + "/manager/tickets", {
@@ -161,9 +164,25 @@ export default function ManagerPage() {
     }
   }
 
-  const visibleTickets = filter === "ALL"
-    ? tickets
-    : tickets.filter((ticket) => ticket.status === filter);
+  const visibleTickets = tickets
+    .filter((ticket) => filter === "ALL"
+      || (filter === "MINE" && ticket.assignedTo === managerId)
+      || (filter === "NEW" && ticket.status === "OPEN" && ticket.assignedTo === null))
+    .filter((ticket) => {
+      const query = search.trim().toLocaleLowerCase("ru-RU");
+      if (!query) return true;
+      const preview = ticket.conversation.messages[0]?.text ?? "";
+      return [ticket.conversation.profile.fullName, ticket.summary, preview, String(ticket.number)]
+        .some((value) => value.toLocaleLowerCase("ru-RU").includes(query));
+    })
+    .sort((left, right) => {
+      if (left.priority !== right.priority) return left.priority === "URGENT" ? -1 : 1;
+      return new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime();
+    });
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [detail?.conversation.messages.length, selectedId]);
 
   async function claimTicket() {
     if (!detail) return;
@@ -216,7 +235,7 @@ export default function ManagerPage() {
   }
 
   async function resolveTicket() {
-    if (!detail) return;
+    if (!detail || !window.confirm("Закрыть это обращение?")) return;
     setError("");
     try {
       const response = await fetch(apiUrl + "/manager/tickets/" + encodeURIComponent(detail.id) + "/resolve", {
@@ -234,14 +253,20 @@ export default function ManagerPage() {
     }
   }
 
+  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  }
+
   return (
     <main className={styles.page}>
       <header className={styles.header}>
         <div className={styles.managerHeaderIdentity}>
           <BrandLockup descriptor="Поддержка" />
           <div className={styles.managerTitle}>
-            <h1>Очередь менеджера</h1>
-            <p className={styles.subtitle}>Открытые обращения и диалоги клиентов</p>
+            <h1>Обращения</h1>
           </div>
         </div>
         {currentUser && (
@@ -262,17 +287,31 @@ export default function ManagerPage() {
             <h2 className={styles.managerQueueTitle}><ClipboardList size={17} strokeWidth={1.8} aria-hidden="true" />Обращения</h2>
             <span>{tickets.length}</span>
           </div>
-          <div className={styles.queueFilter}>
-            <label htmlFor="ticket-filter">Статус</label>
-            <select
-              id="ticket-filter"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value as "ALL" | "OPEN" | "IN_PROGRESS")}
-            >
-              <option value="ALL">Все активные</option>
-              <option value="OPEN">Ожидают</option>
-              <option value="IN_PROGRESS">В работе</option>
-            </select>
+          <div className={styles.queueControls}>
+            <div className={styles.queueTabs} role="tablist" aria-label="Фильтр обращений">
+              {([
+                ["MINE", "Мои"],
+                ["NEW", "Новые"],
+                ["ALL", "Все"],
+              ] as const).map(([value, label]) => (
+                <button
+                  type="button"
+                  key={value}
+                  role="tab"
+                  aria-selected={filter === value}
+                  className={filter === value ? styles.queueTabActive : styles.queueTab}
+                  onClick={() => setFilter(value)}
+                >{label}</button>
+              ))}
+            </div>
+            <input
+              className={styles.queueSearch}
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Поиск обращений"
+              aria-label="Поиск обращений"
+            />
           </div>
           {loading ? (
             <p className={styles.empty}>Загружаем очередь…</p>
@@ -280,7 +319,12 @@ export default function ManagerPage() {
             <p className={styles.empty}>{tickets.length === 0 ? "Новых обращений нет." : "В этой группе нет обращений."}</p>
           ) : (
             <div className={styles.ticketList}>
-              {visibleTickets.map((ticket) => (
+              {visibleTickets.map((ticket) => {
+                const latest = ticket.conversation.messages[0];
+                const title = ticket.summary.toLocaleLowerCase("ru-RU").includes("попросил связать его с менеджером")
+                  ? "Просит менеджера"
+                  : ticket.summary;
+                return (
                 <button
                   type="button"
                   key={ticket.id}
@@ -288,17 +332,20 @@ export default function ManagerPage() {
                   onClick={() => setSelectedId(ticket.id)}
                 >
                   <span className={styles.ticketTop}>
-                    <strong>#{ticket.number}</strong>
-                    <span data-priority={ticket.priority}>{ticket.priority === "URGENT" ? <><AlertCircle size={12} aria-hidden="true" /> Срочно</> : "Обычное"}</span>
+                    <strong>{ticket.conversation.profile.fullName}</strong>
+                    <time>{formatRelative(latest?.sentAt ?? ticket.createdAt)}</time>
                   </span>
-                  <span className={styles.ticketTitle}>{ticket.summary}</span>
-                  <span className={styles.ticketClient}>{ticket.conversation.profile.fullName}</span>
+                  <span className={styles.ticketTitle}>{title}</span>
+                  <span className={styles.ticketPreview}>{latest?.text ?? "Нет сообщений"}</span>
                   <span className={styles.ticketBottom}>
-                    <span>{ticket.status === "OPEN" ? "Ожидает" : "В работе"}</span>
-                    <time>{formatTime(ticket.createdAt)}</time>
+                    <span className={styles.ticketStatus} data-status={ticket.status} aria-label={ticket.status === "OPEN" ? "Новое" : "В работе"} />
+                    <span>#{ticket.number}</span>
+                    {ticket.priority === "URGENT" && <span className={styles.urgentTag}><AlertCircle size={11} aria-hidden="true" /> Срочно</span>}
+                    {ticket.assignedTo === null && <span className={styles.unassigned}>Не назначено</span>}
                   </span>
                 </button>
-              ))}
+                );
+              })}              ))}
             </div>
           )}
         </aside>
@@ -312,49 +359,60 @@ export default function ManagerPage() {
           ) : (
             <>
               <div className={styles.detailHeader}>
-                <div>
-                  <p className={styles.eyebrow}>ОБРАЩЕНИЕ #{detail.number}</p>
-                  <h2>{detail.summary}</h2>
+                <div className={styles.detailIdentity}>
+                  <h2>{detail.conversation.profile.fullName}</h2>
                   <p className={styles.clientLine}>
-                    {detail.conversation.profile.fullName}
+                    #{detail.number} · {detail.summary} · с {formatClockTime(detail.createdAt)}
                   </p>
                 </div>
-                <span className={styles.status} data-status={detail.status}>
-                  {detail.status === "OPEN" ? "Ожидает менеджера" : detail.status === "IN_PROGRESS" ? "В работе" : "Закрыто"}
-                </span>
+                <div className={styles.detailActions}>
+                  <span className={styles.status} data-status={detail.status}>
+                    {detail.status === "OPEN" ? "Новое" : detail.status === "IN_PROGRESS" ? "В работе" : "Закрыто"}
+                  </span>
+                  {detail.status === "IN_PROGRESS" && detail.assignedTo === managerId && (
+                    <button type="button" className={styles.closeTicket} onClick={() => void resolveTicket()}>
+                      <CheckCircle2 size={15} aria-hidden="true" /> Закрыть
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className={styles.facts}>
-                <div>
-                  <span className={styles.factLabel}>Что известно</span>
-                  <ul>{toFacts(detail.facts).map((fact, index) => <li key={index}>{fact}</li>)}</ul>
-                </div>
-                <div>
-                  <span className={styles.factLabel}>Нужно уточнить</span>
-                  <p>{detail.openQuestion}</p>
-                </div>
-              </div>
+              {hasUsefulSummary(detail.facts, detail.openQuestion) && (
+                <details className={styles.summaryDetails}>
+                  <summary>Резюме обращения</summary>
+                  {toFacts(detail.facts).length > 0 && <ul>{toFacts(detail.facts).map((fact, index) => <li key={index}>{fact}</li>)}</ul>}
+                  {isUsefulText(detail.openQuestion) && <p>{detail.openQuestion}</p>}
+                </details>
+              )}
 
               <div className={styles.messages} aria-live="polite">
-                {detail.conversation.messages.map((message) => (
+                {detail.conversation.messages.map((message, index) => {
+                  const previous = detail.conversation.messages[index - 1];
+                  const showDate = !previous || !isSameDay(previous.sentAt, message.sentAt);
+                  const showSender = !previous || previous.role !== message.role;
+                  return (
+                  <Fragment key={message.id}>
+                    {showDate && <div className={styles.dayDivider}>{formatDayLabel(message.sentAt)}</div>}
+
                   <article
-                    key={message.id}
                     className={[
                       styles.message,
                       message.role === "USER" ? styles.clientMessage : "",
                       message.role === "MANAGER" ? styles.managerMessage : "",
                       message.role === "SYSTEM" ? styles.systemMessage : "",
+                      message.role === "ASSISTANT" ? styles.assistantMessage : "",
                     ].filter(Boolean).join(" ")}
                   >
                     <div className={styles.messageMeta}>
-                      <strong>{message.role === "USER" ? detail.conversation.profile.fullName
-                        : message.role === "MANAGER" ? message.sender?.fullName ?? "Менеджер"
-                        : message.role === "SYSTEM" ? "Поддержка" : "Ассистент"}</strong>
-                      <time>{formatTime(message.sentAt)}</time>
+                      {showSender && message.role !== "USER" && <strong>{message.role === "MANAGER" ? message.sender?.fullName ?? "Менеджер" : message.role === "SYSTEM" ? "Поддержка" : "Ассистент"}</strong>}
+                      <time>{formatClockTime(message.sentAt)}</time>
                     </div>
                     <p>{message.text}</p>
                   </article>
-                ))}
+                  </Fragment>
+                  );
+                })}
+                <div ref={messagesEndRef} />
               </div>
 
               {detail.status === "OPEN" && (
@@ -366,23 +424,24 @@ export default function ManagerPage() {
               )}
               {detail.status === "IN_PROGRESS" && detail.assignedTo === managerId && (
                 <>
+                  <div className={styles.quickReplies}>
+                    {["Проверяю информацию.", "Спасибо за ожидание. Уточняю детали.", "Вопрос решён. Подскажите, нужна ли ещё помощь?"].map((reply) => (
+                      <button type="button" key={reply} onClick={() => setDraft(reply)}>{reply}</button>
+                    ))}
+                  </div>
                   <form className={styles.composer} onSubmit={sendMessage}>
                     <textarea
                       value={draft}
                       onChange={(event) => setDraft(event.target.value)}
-                      placeholder="Сообщение клиенту…"
+                      placeholder="Ответить клиенту…"
                       maxLength={2_000}
-                      rows={3}
+                      rows={2}
+                      onKeyDown={handleComposerKeyDown}
                     />
                     <button className={styles.primary} type="submit" disabled={!draft.trim() || sending}>
                       {sending ? "Отправляем…" : <><Send size={15} aria-hidden="true" /> Отправить</>}
                     </button>
                   </form>
-                  <div className={styles.actions}>
-                    <button type="button" className={styles.secondary} onClick={() => void resolveTicket()}>
-                      <CheckCircle2 size={16} aria-hidden="true" /> Закрыть обращение
-                    </button>
-                  </div>
                 </>
               )}
               {detail.status === "IN_PROGRESS" && detail.assignedTo !== managerId && (
@@ -398,6 +457,51 @@ export default function ManagerPage() {
       </div>
     </main>
   );
+}
+
+function isSameDay(left: string, right: string) {
+  const a = new Date(left);
+  const b = new Date(right);
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+function formatDayLabel(value: string) {
+  const date = new Date(value);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (isSameDay(value, today.toISOString())) return "Сегодня";
+  if (isSameDay(value, yesterday.toISOString())) return "Вчера";
+  return date.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: date.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+}
+
+function formatClockTime(value: string) {
+  return new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+}
+
+function formatRelative(value: string) {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60_000));
+  if (minutes < 1) return "только что";
+  if (minutes < 60) return `${minutes} мин назад`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} ч назад`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "вчера";
+  if (days < 7) return `${days} дн назад`;
+  return formatDayLabel(value);
+}
+
+function isUsefulText(value: string) {
+  const normalized = value.trim().toLocaleLowerCase("ru-RU");
+  return normalized.length > 0 && ![
+    "уточнить вопрос клиента и помочь в этом диалоге.",
+    "изучить вопрос клиента и помочь в этом диалоге.",
+    "уточнить вопрос клиента и помочь.",
+  ].includes(normalized);
+}
+
+function hasUsefulSummary(facts: unknown, openQuestion: string) {
+  return toFacts(facts).length > 0 || isUsefulText(openQuestion);
 }
 
 function formatTime(value: string) {
