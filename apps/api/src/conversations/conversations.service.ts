@@ -3,6 +3,7 @@ import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { ConversationsRepository } from './conversations.repository.js';
 import { ConversationsGateway } from './conversations.gateway.js';
 import { HandoffService } from '../handoff/handoff.service.js';
+import { ToolRegistry } from '../assistant/tool-registry.js';
 
 type ActiveConversation = NonNullable<
   Awaited<ReturnType<ConversationsRepository['findActiveForProfile']>>
@@ -14,6 +15,7 @@ export class ConversationsService {
     private readonly conversations: ConversationsRepository,
     private readonly realtime: ConversationsGateway,
     private readonly handoff: HandoffService,
+    private readonly tools: ToolRegistry,
   ) {}
 
   async getCurrent(profile: AuthenticatedUser) {
@@ -22,10 +24,43 @@ export class ConversationsService {
     );
     if (!conversation)
       conversation = await this.conversations.create(profile.profileId);
+
+    let messages = conversation.messages;
+    if (messages.length === 0) {
+      // The first touch uses the same questionnaire tool as model-generated
+      // clarification cards; this message is a prebuilt system greeting.
+      const result = await this.tools.execute(
+        { profileId: profile.profileId, conversationId: conversation.id },
+        'questionnaire',
+        JSON.stringify({
+          question: 'С чего начнём?',
+          selectionMode: 'single',
+          options: [
+            { id: 'photos', label: 'Проверить фото' },
+            { id: 'order', label: 'Статус заказа' },
+            { id: 'certificate', label: 'Сертификат' },
+            { id: 'manager', label: 'Связаться с менеджером' },
+          ],
+        }),
+      );
+      const data = result.data as {
+        status?: string;
+        questionnaire?: import('../assistant/assistant.types.js').AssistantQuestionnaire;
+      };
+      if (data.status === 'ready' && data.questionnaire) {
+        const welcome = await this.conversations.createWelcomeMessage(
+          conversation.id,
+          'Здравствуйте! Помогу разобраться с сертификатом, заказом или фотографиями.',
+          data.questionnaire,
+        );
+        messages = [welcome];
+      }
+    }
+
     return {
       id: conversation.id,
       status: conversation.status,
-      messages: conversation.messages,
+      messages,
     };
   }
 
