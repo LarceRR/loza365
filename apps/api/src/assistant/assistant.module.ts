@@ -27,6 +27,6 @@ import { ToolRegistry } from './tool-registry.js';
     OpenRouterProvider,
     { provide: LLM_PROVIDER, useExisting: OpenRouterProvider },
   ],
-  exports: [AssistantOrchestrator],
+  exports: [AssistantOrchestrator, ToolRegistry],
 })
 export class AssistantModule {}
