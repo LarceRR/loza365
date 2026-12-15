@@ -3,8 +3,8 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background: #f3f5f0;
-  color: #202820;
+  background: var(--brand-cream);
+  color: var(--brand-ink);
   font-family: var(--font-geist-sans), Arial, sans-serif;
 }
 
@@ -17,7 +17,7 @@
   overflow: hidden;
   margin: 0 auto;
   padding: 26px 30px 20px;
-  border: 1px solid #e1e6dd;
+  border: 1px solid var(--brand-border);
   border-radius: 18px;
   background: #fff;
   box-shadow: 0 16px 48px rgb(34 49 29 / 7%);
@@ -30,7 +30,7 @@
   flex: 0 0 auto;
   gap: 20px;
   padding-bottom: 20px;
-  border-bottom: 1px solid #edf0ea;
+  border-bottom: 1px solid var(--brand-border-soft);
 }
 
 .heading { min-width: 0; }
@@ -46,7 +46,7 @@
 
 .header h1 {
   margin-top: 5px;
-  color: #202820;
+  color: var(--brand-ink);
   font-size: 25px;
   font-weight: 650;
   letter-spacing: -.8px;
@@ -59,12 +59,12 @@
 }
 
 .secureLabel {
-  color: #899385;
+  color: var(--brand-muted);
   font-size: 11px;
 }
 
 .back {
-  color: #526b4c;
+  color: var(--brand-wine);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
@@ -79,10 +79,10 @@
   min-height: 44px;
   margin-top: 16px;
   padding: 0 12px;
-  border: 1px solid #e8eee3;
+  border: 1px solid var(--brand-wine-soft);
   border-radius: 9px;
-  background: #f7f9f5;
-  color: #52664c;
+  background: var(--brand-cream);
+  color: var(--brand-wine);
   font-size: 12px;
   flex: 0 0 auto;
 }
@@ -151,16 +151,16 @@
   max-width: min(78%, 720px);
   align-self: flex-start;
   padding: 12px 15px;
-  border: 1px solid #e7ebe4;
+  border: 1px solid var(--brand-border);
   border-radius: 13px 13px 13px 4px;
-  background: #fbfcfa;
+  background: var(--brand-paper);
 }
 
 .userMessage {
   align-self: flex-end;
-  border-color: #e2eadd;
+  border-color: #ead0d3;
   border-radius: 13px 13px 4px 13px;
-  background: #f2f6ee;
+  background: var(--brand-wine-soft);
 }
 
 .systemMessage {
@@ -169,26 +169,27 @@
   align-self: center;
   border-color: #ebe8df;
   border-radius: 10px;
-  background: #faf9f5;
+  background: var(--brand-cream);
 }
 
 .messageMeta {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  color: #98a091;
+  color: var(--brand-muted);
   font-size: 10px;
 }
 
 .role {
-  color: #63745c;
+  color: var(--brand-wine);
   font-size: 11px;
   font-weight: 650;
 }
 
 .text {
   margin-top: 6px;
-  color: #293229;
+  color: var(--brand-ink);
   font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -252,7 +253,7 @@
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid #e7ebe3;
-  color: #64765c;
+  color: var(--brand-wine);
   font-size: 11px;
 }
 
@@ -265,7 +266,7 @@
 
 .placeholder {
   margin: auto;
-  color: #8a9385;
+  color: var(--brand-muted);
   font-size: 13px;
 }
 
@@ -275,7 +276,7 @@
   gap: 8px;
   margin: auto;
   padding: 32px 16px;
-  color: #7e8976;
+  color: var(--brand-muted);
   text-align: center;
 }
 
@@ -285,7 +286,7 @@
   height: 42px;
   place-items: center;
   margin-bottom: 5px;
-  border: 1px solid #e4e9df;
+  border: 1px solid var(--brand-border);
   border-radius: 13px;
   background: #f7f9f4;
   color: #627c58;
@@ -293,7 +294,7 @@
   font-size: 22px;
 }
 
-.emptyState strong { color: #354332; font-size: 15px; }
+.emptyState strong { color: var(--brand-wine-dark); font-size: 15px; }
 .emptyState p { font-size: 12px; line-height: 1.5; }
 
 .composer {
@@ -303,20 +304,20 @@
   gap: 13px;
   flex: 0 0 auto;
   padding-top: 16px;
-  border-top: 1px solid #edf0ea;
+  border-top: 1px solid var(--brand-border-soft);
 }
 
 .composerField {
   min-width: 0;
   padding: 9px 12px 8px;
-  border: 1px solid #dfe5da;
+  border: 1px solid var(--brand-border);
   border-radius: 11px;
   background: #fff;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .composerField:focus-within {
-  border-color: #9cae91;
+  border-color: var(--brand-wine);
   box-shadow: 0 0 0 3px rgb(156 174 145 / 13%);
 }
 
@@ -330,13 +331,13 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #202820;
+  color: var(--brand-ink);
   font: inherit;
   font-size: 14px;
   line-height: 1.55;
 }
 
-.composer textarea::placeholder { color: #9aa295; }
+.composer textarea::placeholder { color: var(--brand-muted); }
 
 .composerMeta {
   display: flex;
@@ -356,7 +357,7 @@
   padding: 0 17px;
   border: 0;
   border-radius: 10px;
-  background: #4c6745;
+  background: var(--brand-wine);
   color: #fff;
   font: inherit;
   font-size: 13px;
@@ -368,7 +369,7 @@
 
 .sendButton:hover:not(:disabled) {
   transform: translateY(-1px);
-  background: #3e5738;
+  background: var(--brand-wine-dark);
 }
 
 .sendButton:disabled { cursor: not-allowed; opacity: .48; }
@@ -377,7 +378,7 @@
 .back:focus-visible,
 .sendButton:focus-visible,
 .confirmationActions button:focus-visible {
-  outline: 3px solid #a7bd98;
+  outline: 3px solid var(--brand-wine);
   outline-offset: 3px;
 }
 
@@ -398,7 +399,7 @@
   padding: 15px;
   border: 1px solid #dfe6d9;
   border-radius: 12px;
-  background: #f7faf4;
+  background: var(--brand-paper);
 }
 
 .confirmationHeader {
@@ -411,12 +412,12 @@
 }
 
 .confirmationStatus {
-  color: #64765c;
+  color: var(--brand-wine);
   font-size: 11px;
   font-weight: 600;
 }
 
-.confirmationLabel { color: #34432f; font-size: 13px; font-weight: 600; }
+.confirmationLabel { color: var(--brand-wine-dark); font-size: 13px; font-weight: 600; }
 
 .confirmationDiff {
   display: grid;
@@ -426,13 +427,13 @@
 }
 
 .confirmationDiff div { min-width: 0; }
-.confirmationDiff dt { margin-bottom: 4px; color: #71806a; font-size: 11px; }
-.confirmationDiff dd { overflow-wrap: anywhere; color: #273323; font-size: 13px; }
+.confirmationDiff dt { margin-bottom: 4px; color: var(--brand-muted); font-size: 11px; }
+.confirmationDiff dd { overflow-wrap: anywhere; color: var(--brand-ink); font-size: 13px; }
 
 .confirmationNote,
 .confirmationExpiry,
 .confirmationResult {
-  color: #64765c;
+  color: var(--brand-wine);
   font-size: 11px;
   line-height: 1.45;
 }
@@ -443,9 +444,9 @@
 .confirmationActions button {
   min-height: 36px;
   padding: 0 13px;
-  border: 1px solid #496542;
+  border: 1px solid var(--brand-wine);
   border-radius: 8px;
-  background: #496542;
+  background: var(--brand-wine);
   color: #fff;
   font: inherit;
   font-size: 12px;
@@ -454,7 +455,7 @@
 }
 
 .confirmationActions .cancelAction {
-  border-color: #d7dfd0;
+  border-color: var(--brand-border);
   background: #fff;
   color: #465340;
 }
@@ -487,4 +488,186 @@
 @media (max-width: 420px) {
   .composerMeta span:first-child { max-width: 72%; }
   .conversationHint { display: none; }
+}
+
+.managerRequest {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+.managerRequest button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--brand-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--brand-wine);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.managerRequest button:hover:not(:disabled) {
+  border-color: #b7c5ad;
+  background: var(--brand-cream);
+}
+
+.managerRequest button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+/* Compact identity and actions live in the header, not below the conversation. */
+.header {
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 15px;
+}
+.heading {
+  display: grid;
+  min-width: 0;
+  gap: 11px;
+}
+.titleRow {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.titleRow h1 {
+  margin: 0;
+  color: var(--brand-ink);
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -.04em;
+}
+.headerActions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.modeBadge {
+  display: inline-flex;
+  min-height: 27px;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px;
+  border: 1px solid var(--brand-border);
+  border-radius: 999px;
+  background: var(--brand-cream);
+  color: var(--brand-muted);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.modeBadge[data-mode="AI_ACTIVE"] {
+  border-color: #e7d2d4;
+  background: var(--brand-wine-soft);
+  color: var(--brand-wine);
+}
+.modeBadge[data-mode="WAITING_FOR_MANAGER"] {
+  border-color: var(--brand-border);
+  background: var(--brand-cream);
+  color: var(--brand-muted);
+}
+.modeBadge .statusDot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  background: currentColor;
+}
+.connectionState {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px;
+  color: var(--brand-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.connectionState::before {
+  display: none;
+  content: none;
+}
+.connectionState[data-connected="true"] { color: var(--brand-positive); }
+.managerButton {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid var(--brand-wine);
+  border-radius: 9px;
+  background: var(--brand-wine);
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 150ms ease, transform 150ms ease, opacity 150ms ease;
+}
+.managerButton:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: var(--brand-wine-dark);
+}
+.managerButton:disabled {
+  cursor: wait;
+  opacity: .55;
+}
+.managerButton:focus-visible {
+  outline: 2px solid var(--brand-wine);
+  outline-offset: 3px;
+}
+.emptyMark {
+  border-color: var(--brand-border);
+  background: var(--brand-cream);
+  color: var(--brand-wine);
+}
+.message:focus-within { outline: none; }
+@media (max-width: 820px) {
+  .headerActions { gap: 7px; }
+  .managerButton { min-height: 35px; padding: 0 10px; }
+}
+@media (max-width: 700px) {
+  .header { align-items: flex-start; }
+  .heading { gap: 8px; }
+  .headerActions {
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .connectionState { min-height: 30px; }
+  .modeBadge { font-size: 9px; }
+}
+@media (max-width: 520px) {
+  .header { gap: 8px; }
+  .titleRow h1 { font-size: 18px; }
+  .managerButton {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+    padding: 0;
+  }
+  .managerButton span { display: none; }
+  .headerActions { gap: 5px; }
+}
+@media (max-width: 360px) {
+  .headerActions { max-width: 52%; }
+  .connectionState span { display: none; }
+}
+
+@media (max-width: 700px) {
+  .header { flex-wrap: wrap; }
+  .heading { width: 100%; }
+  .headerActions {
+    width: 100%;
+    justify-content: space-between;
+  }
 }

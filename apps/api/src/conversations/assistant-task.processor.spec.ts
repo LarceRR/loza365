@@ -104,10 +104,12 @@ describe('AssistantTaskProcessor', () => {
       retryOrFailAssistantTask: vi.fn().mockResolvedValue({ task: failedTask, message: failedMessage }),
     };
     const assistant = { respond: vi.fn() };
+    const handoff = { requestFromSystem: vi.fn().mockResolvedValue({ message: null }) };
     const processor = new AssistantTaskProcessor(
       repository as unknown as ConversationsRepository,
       assistant as unknown as AssistantOrchestrator,
       realtime as unknown as ConversationsGateway,
+      handoff as never,
     );
 
     await processor.processNext();
@@ -116,6 +118,17 @@ describe('AssistantTaskProcessor', () => {
       exhaustedTask,
       0,
     );
+    expect(handoff.requestFromSystem).toHaveBeenCalledWith({
+      profileId: exhaustedTask.profileId,
+      conversationId: exhaustedTask.conversationId,
+      summary: 'Ассистент временно недоступен',
+      facts: [
+        'Ассистент не смог подготовить ответ после повторных попыток.',
+        'Сообщение клиента сохранено в диалоге.',
+      ],
+      openQuestion: 'Проверить доступность ассистента и ответить клиенту.',
+      priority: 'URGENT',
+    });
     expect(assistant.respond).not.toHaveBeenCalled();
     expect(realtime.publishMessage).toHaveBeenCalledWith(
       exhaustedTask.conversationId,

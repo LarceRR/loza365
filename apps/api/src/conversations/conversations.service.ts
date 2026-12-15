@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { ConversationsRepository } from './conversations.repository.js';
 import { ConversationsGateway } from './conversations.gateway.js';
+import { HandoffService } from '../handoff/handoff.service.js';
 
 type ActiveConversation = NonNullable<
   Awaited<ReturnType<ConversationsRepository['findActiveForProfile']>>
@@ -12,6 +13,7 @@ export class ConversationsService {
   constructor(
     private readonly conversations: ConversationsRepository,
     private readonly realtime: ConversationsGateway,
+    private readonly handoff: HandoffService,
   ) {}
 
   async getCurrent(profile: AuthenticatedUser) {
@@ -49,6 +51,27 @@ export class ConversationsService {
     return this.conversations.getAssistantTasks(profile.profileId, taskIds);
   }
 
+  async requestManager(profile: AuthenticatedUser) {
+    let conversation = await this.conversations.findActiveForProfile(profile.profileId);
+    if (!conversation) conversation = await this.conversations.create(profile.profileId);
+    if (conversation.status === 'CLOSED') throw new ConflictException();
+    if (conversation.status !== 'AI_ACTIVE') {
+      return { conversationId: conversation.id, status: conversation.status, created: false };
+    }
+
+    const result = await this.handoff.requestFromClient({
+      profileId: profile.profileId,
+      conversationId: conversation.id,
+    });
+    if (result.message) this.realtime.publishMessage(conversation.id, result.message);
+    return {
+      conversationId: conversation.id,
+      status: result.ticket.status === 'IN_PROGRESS' ? 'MANAGER_ACTIVE' : 'WAITING_FOR_MANAGER',
+      created: result.created,
+      ticketNumber: result.ticket.number,
+    };
+  }
+
   async send(
     profile: AuthenticatedUser,
     text: string,
@@ -71,7 +94,6 @@ export class ConversationsService {
       senderId: profile.profileId,
       text,
       clientMessageId,
-      enqueueAssistant: activeConversation.status === 'AI_ACTIVE',
     });
 
     if (!accepted.duplicate) {

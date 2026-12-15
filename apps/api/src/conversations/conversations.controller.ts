@@ -78,6 +78,17 @@ export class ConversationsController {
     return this.conversations.taskStatus(user, parsed.data);
   }
 
+  @Post('handoff')
+  @HttpCode(HttpStatus.ACCEPTED)
+  requestManager(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    if (!request.sessionId) throw new BadRequestException('Invalid session');
+    this.rateLimiter.consume(request.sessionId);
+    return this.conversations.requestManager(user);
+  }
+
   @Post('messages')
   @HttpCode(HttpStatus.ACCEPTED)
   sendMessage(

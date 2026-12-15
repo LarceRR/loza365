@@ -60,6 +60,81 @@ describe('AssistantOrchestrator', () => {
     await module.close();
   });
 
+  it('uses the client certificate list before asking for a certificate number', async () => {
+    const llm = new FakeLlmProvider([
+      {
+        content: null,
+        toolCalls: [
+          {
+            id: 'tool-call-list-certificates',
+            name: 'list_my_certificates',
+            arguments: '{}',
+          },
+        ],
+      },
+      {
+        content: null,
+        toolCalls: [
+          {
+            id: 'tool-call-photo-diagnostics',
+            name: 'get_photo_diagnostics',
+            arguments: '{"certificateNumber":"LZ-26-7317"}',
+          },
+        ],
+      },
+      { content: 'Фото по сертификату LZ-26-7317 проходит проверку.' },
+    ]);
+    const tools = {
+      definitions: vi.fn().mockReturnValue([]),
+      execute: vi.fn()
+        .mockResolvedValueOnce({
+          data: [{
+            code: 'LZ-26-7317',
+            role: 'OWNER',
+            activated: true,
+            label: { code: 'LZ-26-7317', name: 'Иван', plot: 'А', row: 3, bush: 8 },
+          }],
+          sources: [],
+        })
+        .mockResolvedValueOnce({
+          data: { certificateNumber: 'LZ-26-7317', photos: [], handoff: null },
+          sources: [],
+        }),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        AssistantOrchestrator,
+        { provide: LLM_PROVIDER, useValue: llm },
+        { provide: ToolRegistry, useValue: tools },
+        {
+          provide: APP_ENV,
+          useValue: { FIXED_NOW: '2026-12-14T12:00:00+03:00' },
+        },
+      ],
+    }).compile();
+
+    const response = await module
+      .get(AssistantOrchestrator)
+      .respond({ profileId: 'U1', conversationId: 'CHAT-1' }, [
+        { role: 'USER', text: 'Почему не пришли мои фотографии?' },
+      ]);
+
+    expect(response.text).toContain('LZ-26-7317');
+    expect(tools.execute).toHaveBeenNthCalledWith(
+      1,
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      'list_my_certificates',
+      '{}',
+    );
+    expect(tools.execute).toHaveBeenNthCalledWith(
+      2,
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      'get_photo_diagnostics',
+      '{"certificateNumber":"LZ-26-7317"}',
+    );
+    await module.close();
+  });
+
   it('returns a server-created confirmation card when a proposal tool succeeds', async () => {
     const expiresAt = '2026-12-14T12:10:00.000Z';
     const llm = new FakeLlmProvider([

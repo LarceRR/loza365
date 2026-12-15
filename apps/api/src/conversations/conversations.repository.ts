@@ -91,7 +91,6 @@ export class ConversationsRepository {
     senderId: string;
     text: string;
     clientMessageId: string;
-    enqueueAssistant: boolean;
   }) {
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -115,7 +114,37 @@ export class ConversationsRepository {
           },
         });
 
-        const task = input.enqueueAssistant
+        // Lock the current conversation mode inside this transaction. Never
+        // trust a status cached by the browser or a previous service read.
+        const aiActive = await tx.conversation.updateMany({
+          where: { id: input.conversationId, status: 'AI_ACTIVE' },
+          data: { status: 'AI_ACTIVE' },
+        });
+        const shouldQueueAssistant = aiActive.count === 1;
+
+        if (!shouldQueueAssistant) {
+          const waiting = await tx.conversation.updateMany({
+            where: {
+              id: input.conversationId,
+              status: 'WAITING_FOR_MANAGER',
+            },
+            data: { status: 'WAITING_FOR_MANAGER' },
+          });
+          if (waiting.count !== 1) {
+            const managerActive = await tx.conversation.updateMany({
+              where: {
+                id: input.conversationId,
+                status: 'MANAGER_ACTIVE',
+              },
+              data: { status: 'MANAGER_ACTIVE' },
+            });
+            if (managerActive.count !== 1) {
+              throw new ConflictException('Conversation is no longer active');
+            }
+          }
+        }
+
+        const task = shouldQueueAssistant
           ? await tx.assistantTask.create({
               data: {
                 conversationId: input.conversationId,
@@ -252,6 +281,11 @@ export class ConversationsRepository {
       '    OR (task."status" = \'PROCESSING\'::"AssistantTaskStatus"',
       '      AND task."locked_at" < CURRENT_TIMESTAMP - INTERVAL \'5 minutes\')',
       '  )',
+      '  AND EXISTS (',
+      '    SELECT 1 FROM "conversations" AS active_conversation',
+      '    WHERE active_conversation."id" = task."conversation_id"',
+      '      AND active_conversation."status" = \'AI_ACTIVE\'::"ConversationStatus"',
+      '  )',
       '  AND NOT EXISTS (',
       '    SELECT 1 FROM "assistant_tasks" AS active',
       '    WHERE active."conversation_id" = task."conversation_id"',
@@ -295,6 +329,18 @@ export class ConversationsRepository {
 
   async completeAssistantTask(task: ClaimedAssistantTask, reply: AssistantReply) {
     return this.prisma.$transaction(async (tx) => {
+      const activeConversation = await tx.conversation.updateMany({
+        where: { id: task.conversationId, status: 'AI_ACTIVE' },
+        data: { status: 'AI_ACTIVE' },
+      });
+      if (activeConversation.count !== 1) {
+        await tx.assistantTask.updateMany({
+          where: { id: task.id, status: 'PROCESSING', lockToken: task.lockToken },
+          data: { status: 'COMPLETED', lockedAt: null, lockToken: null, lastErrorCode: null },
+        });
+        return null;
+      }
+
       const updated = await tx.assistantTask.updateMany({
         where: {
           id: task.id,
@@ -341,6 +387,32 @@ export class ConversationsRepository {
 
   async retryOrFailAssistantTask(task: ClaimedAssistantTask, delayMs: number) {
     return this.prisma.$transaction(async (tx) => {
+      const activeConversation = await tx.conversation.updateMany({
+        where: { id: task.conversationId, status: 'AI_ACTIVE' },
+        data: { status: 'AI_ACTIVE' },
+      });
+      if (activeConversation.count !== 1) {
+        const handedOff = await tx.assistantTask.updateMany({
+          where: {
+            id: task.id,
+            status: 'PROCESSING',
+            lockToken: task.lockToken,
+          },
+          data: {
+            status: 'COMPLETED',
+            lockedAt: null,
+            lockToken: null,
+            lastErrorCode: null,
+          },
+        });
+        if (handedOff.count !== 1) return null;
+        const completedTask = await tx.assistantTask.findUnique({
+          where: { id: task.id },
+          select: taskStatusSelect,
+        });
+        return completedTask ? { task: completedTask, message: null } : null;
+      }
+
       const retry = task.attempts < task.maxAttempts;
       const updated = await tx.assistantTask.updateMany({
         where: {

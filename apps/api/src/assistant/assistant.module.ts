@@ -3,6 +3,8 @@ import { CertificatesModule } from '../certificates/certificates.module.js';
 import { ChangeRequestsModule } from '../change-requests/change-requests.module.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
 import { OrdersModule } from '../orders/orders.module.js';
+import { PhotosModule } from '../photos/photos.module.js';
+import { HandoffModule } from '../handoff/handoff.module.js';
 import { AssistantOrchestrator } from './assistant-orchestrator.js';
 import { LLM_PROVIDER } from './assistant.types.js';
 import { OpenRouterProvider } from './llm/openrouter.provider.js';
@@ -15,6 +17,8 @@ import { ToolRegistry } from './tool-registry.js';
     ChangeRequestsModule,
     KnowledgeModule,
     OrdersModule,
+    PhotosModule,
+    HandoffModule,
   ],
   providers: [
     AssistantOrchestrator,
