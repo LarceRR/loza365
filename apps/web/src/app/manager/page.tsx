@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { AlertCircle, CheckCircle2, ClipboardList, Hand, MessageCircle, Send, UserRound } from "lucide-react";
+import { AccountControl } from "../../components/account-control.js";
+import { BrandLockup } from "../../components/brand-lockup.js";
 import styles from "./page.module.css";
+
+type SessionUser = { profileId: string; fullName: string; role: "CLIENT" | "MANAGER" };
 
 type QueueTicket = {
   id: string;
@@ -43,6 +48,8 @@ const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 export default function ManagerPage() {
   const router = useRouter();
   const [authorized, setAuthorized] = useState(false);
+  const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const [managerId, setManagerId] = useState<string | null>(null);
   const [tickets, setTickets] = useState<QueueTicket[]>([]);
   const [filter, setFilter] = useState<"ALL" | "OPEN" | "IN_PROGRESS">("ALL");
@@ -99,13 +106,14 @@ export default function ManagerPage() {
           return;
         }
         if (!response.ok) throw new Error("Не удалось проверить сессию.");
-        const result = await response.json() as { user?: { role?: string; profileId?: string } };
+        const result = await response.json() as { user?: SessionUser };
         if (result.user?.role !== "MANAGER") {
           router.replace("/chat");
           return;
         }
         if (active) {
-          setManagerId(result.user.profileId ?? null);
+          setManagerId(result.user.profileId);
+          setCurrentUser(result.user);
           setAuthorized(true);
           await loadQueue();
         }
@@ -134,6 +142,24 @@ export default function ManagerPage() {
       setError(reason instanceof Error ? reason.message : "Не удалось загрузить обращение.");
     });
   }, [authorized, selectedId, loadTicket]);
+
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setError("");
+    try {
+      const response = await fetch(apiUrl + "/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Не удалось завершить сеанс.");
+      router.replace("/login");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось завершить сеанс.");
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   const visibleTickets = filter === "ALL"
     ? tickets
@@ -211,12 +237,21 @@ export default function ManagerPage() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <div>
-          <p className={styles.eyebrow}>LOZA365 · ПОДДЕРЖКА</p>
-          <h1>Очередь менеджера</h1>
-          <p className={styles.subtitle}>Открытые обращения и диалоги клиентов</p>
+        <div className={styles.managerHeaderIdentity}>
+          <BrandLockup descriptor="Поддержка" />
+          <div className={styles.managerTitle}>
+            <h1>Очередь менеджера</h1>
+            <p className={styles.subtitle}>Открытые обращения и диалоги клиентов</p>
+          </div>
         </div>
-        <a href="/login" className={styles.back}>Сменить профиль</a>
+        {currentUser && (
+          <AccountControl
+            fullName={currentUser.fullName}
+            role={currentUser.role}
+            onSignOut={() => void signOut()}
+            signingOut={signingOut}
+          />
+        )}
       </header>
 
       {error && <p className={styles.error} role="alert">{error}</p>}
@@ -224,7 +259,7 @@ export default function ManagerPage() {
       <div className={styles.workspace}>
         <aside className={styles.queue} aria-label="Очередь обращений">
           <div className={styles.queueHeader}>
-            <h2>Обращения</h2>
+            <h2 className={styles.managerQueueTitle}><ClipboardList size={17} strokeWidth={1.8} aria-hidden="true" />Обращения</h2>
             <span>{tickets.length}</span>
           </div>
           <div className={styles.queueFilter}>
@@ -254,7 +289,7 @@ export default function ManagerPage() {
                 >
                   <span className={styles.ticketTop}>
                     <strong>#{ticket.number}</strong>
-                    <span data-priority={ticket.priority}>{ticket.priority === "URGENT" ? "Срочно" : "Обычное"}</span>
+                    <span data-priority={ticket.priority}>{ticket.priority === "URGENT" ? <><AlertCircle size={12} aria-hidden="true" /> Срочно</> : "Обычное"}</span>
                   </span>
                   <span className={styles.ticketTitle}>{ticket.summary}</span>
                   <span className={styles.ticketClient}>{ticket.conversation.profile.fullName}</span>
@@ -271,7 +306,7 @@ export default function ManagerPage() {
         <section className={styles.detail} aria-label="Диалог с клиентом">
           {!detail ? (
             <div className={styles.detailEmpty}>
-              <strong>Выберите обращение</strong>
+              <strong><MessageCircle size={20} aria-hidden="true" /> Выберите обращение</strong>
               <p>История диалога и данные обращения появятся здесь.</p>
             </div>
           ) : (
@@ -314,7 +349,7 @@ export default function ManagerPage() {
                     <div className={styles.messageMeta}>
                       <strong>{message.role === "USER" ? detail.conversation.profile.fullName
                         : message.role === "MANAGER" ? message.sender?.fullName ?? "Менеджер"
-                        : message.role === "SYSTEM" ? "Система" : "Ассистент"}</strong>
+                        : message.role === "SYSTEM" ? "Поддержка" : "Ассистент"}</strong>
                       <time>{formatTime(message.sentAt)}</time>
                     </div>
                     <p>{message.text}</p>
@@ -325,7 +360,7 @@ export default function ManagerPage() {
               {detail.status === "OPEN" && (
                 <div className={styles.actions}>
                   <button type="button" className={styles.primary} onClick={() => void claimTicket()}>
-                    Взять в работу
+                    <Hand size={16} aria-hidden="true" /> Взять в работу
                   </button>
                 </div>
               )}
@@ -340,18 +375,19 @@ export default function ManagerPage() {
                       rows={3}
                     />
                     <button className={styles.primary} type="submit" disabled={!draft.trim() || sending}>
-                      {sending ? "Отправляем…" : "Отправить"}
+                      {sending ? "Отправляем…" : <><Send size={15} aria-hidden="true" /> Отправить</>}
                     </button>
                   </form>
                   <div className={styles.actions}>
                     <button type="button" className={styles.secondary} onClick={() => void resolveTicket()}>
-                      Закрыть обращение
+                      <CheckCircle2 size={16} aria-hidden="true" /> Закрыть обращение
                     </button>
                   </div>
                 </>
               )}
               {detail.status === "IN_PROGRESS" && detail.assignedTo !== managerId && (
                 <p className={styles.readOnlyNotice}>
+                  <UserRound size={15} aria-hidden="true" />
                   Обращение уже взял в работу {detail.assignee?.fullName ?? "другой менеджер"}.
                   Просмотр доступен, отправка сообщений и закрытие недоступны.
                 </p>

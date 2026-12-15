@@ -1,0 +1,42 @@
+.lockup,
+.lockupCompact {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+.mark {
+  display: block;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 12px;
+  background-color: var(--brand-wine-soft);
+  background-image: url("https://loza365.ru/icon-192.png");
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+.wordmark {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.wordmark strong {
+  color: var(--brand-wine);
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -.045em;
+  line-height: 1;
+}
+.wordmark > span {
+  color: var(--brand-muted);
+  font-size: 10px;
+  line-height: 1.2;
+}
+.lockupCompact .mark {
+  width: 32px;
+  height: 32px;
+  flex-basis: 32px;
+}
+.lockupCompact .wordmark strong { font-size: 15px; }

@@ -91,7 +91,7 @@ export class HandoffRepository {
                   conversationId: input.conversationId,
                   role: 'SYSTEM',
                   sentAt: new Date(),
-                  text: 'Обращение уже зарегистрировано. Менеджер продолжит диалог здесь.',
+                  text: 'Обращение уже зарегистрировано и передано менеджеру. История переписки сохранена. Продолжайте писать здесь, ответ появится в этом чате.',
                   meta: { type: 'HANDOFF_REUSED', ticketNumber: existing.number },
                 },
                 select: messageSelect,
@@ -166,7 +166,7 @@ export class HandoffRepository {
             role: 'SYSTEM',
             sentAt: new Date(),
             text:
-              'Я передал обращение менеджеру. Он продолжит диалог здесь.',
+              'Обращение передано менеджеру. История переписки и описание проблемы уже приложены к обращению. Продолжайте писать здесь, ответ появится в этом чате.',
             meta: {
               type: 'HANDOFF_CREATED',
               ticketNumber: ticket.number,

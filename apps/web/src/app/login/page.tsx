@@ -2,6 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  ArrowRight,
+  Headset,
+  LoaderCircle,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
+import { BrandLockup } from "../../components/brand-lockup.js";
 import styles from "./page.module.css";
 
 type TestProfile = {
@@ -10,14 +19,11 @@ type TestProfile = {
   role: "CLIENT" | "MANAGER";
 };
 
-type CurrentUser = Omit<TestProfile, "id"> & { profileId: string };
-
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 export default function LoginPage() {
   const router = useRouter();
   const [profiles, setProfiles] = useState<TestProfile[]>([]);
-  const [user, setUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [pendingProfile, setPendingProfile] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -27,26 +33,22 @@ export default function LoginPage() {
 
     async function load() {
       try {
-        const response = await fetch(`${apiUrl}/auth/test-profiles`, {
+        const response = await fetch(apiUrl + "/auth/test-profiles", {
           credentials: "include",
+          cache: "no-store",
         });
-        if (!response.ok)
-          throw new Error("Не удалось загрузить тестовые профили.");
-        const result = (await response.json()) as TestProfile[];
+        if (!response.ok) throw new Error("Не удалось загрузить тестовые профили.");
+        const result = await response.json() as TestProfile[];
         if (active) setProfiles(result);
       } catch {
-        if (active) {
-          setError("Сервер пока недоступен. Убедитесь, что API запущен.");
-        }
+        if (active) setError("Сервер пока недоступен. Убедитесь, что API запущен.");
       } finally {
         if (active) setLoading(false);
       }
     }
 
     void load();
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   async function signIn(profile: TestProfile) {
@@ -54,127 +56,117 @@ export default function LoginPage() {
     setError("");
 
     try {
-      const response = await fetch(`${apiUrl}/auth/fake-login`, {
+      const response = await fetch(apiUrl + "/auth/fake-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({ profileId: profile.id }),
       });
       if (!response.ok) throw new Error("Не удалось войти под этим профилем.");
-      const result = (await response.json()) as { user: CurrentUser };
-      setUser(result.user);
+      const result = await response.json() as {
+        user: { role: "CLIENT" | "MANAGER" };
+      };
       router.replace(result.user.role === "MANAGER" ? "/manager" : "/chat");
     } catch (reason) {
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : "Не удалось выполнить вход. Попробуйте ещё раз.",
-      );
+      setError(reason instanceof Error
+        ? reason.message
+        : "Не удалось выполнить вход. Попробуйте ещё раз.");
     } finally {
       setPendingProfile(null);
     }
   }
 
-  async function signOut() {
-    try {
-      const response = await fetch(`${apiUrl}/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (!response.ok) throw new Error("Не удалось завершить сеанс.");
-      setError("");
-    } catch {
-      setError(
-        "Не удалось завершить сеанс. Обновите страницу и попробуйте ещё раз.",
-      );
-    } finally {
-      setUser(null);
-    }
-  }
-
   return (
     <main className={styles.page}>
-      <section className={styles.card} aria-labelledby="login-title">
-        <div className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden="true">
-            L
-          </span>
-          <span>Loza365</span>
-        </div>
+      <div className={styles.shell}>
+        <header className={styles.topbar}>
+          <BrandLockup descriptor="Кабинет поддержки" />
+          <span className={styles.environment}>ТЕСТОВЫЙ СТЕНД</span>
+        </header>
 
-        <p className={styles.eyebrow}>КАБИНЕТ ПОДДЕРЖКИ</p>
-        <h1 id="login-title">{user ? "Вы вошли" : "Добро пожаловать"}</h1>
-        <p className={styles.description}>
-          {user
-            ? "Выберите тестовый профиль, чтобы проверить сценарии поддержки."
-            : "Выберите тестовый профиль для входа в демонстрационный стенд."}
-        </p>
-
-        {user && (
-          <div className={styles.session} role="status">
-            <span className={styles.sessionDot} />
-            <span>
-              Сейчас вы вошли как <strong>{user.fullName}</strong>
-            </span>
-            <button className={styles.signOut} onClick={() => void signOut()}>
-              Выйти
-            </button>
-            <a className={styles.signOut} href="/chat">
-              Открыть чат
-            </a>
-          </div>
-        )}
-
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
-
-        {loading ? (
-          <p className={styles.loading}>Загружаем профили…</p>
-        ) : profiles.length > 0 ? (
-          <div className={styles.profileList}>
-            {profiles.map((profile) => (
-              <button
-                className={styles.profile}
-                key={profile.id}
-                type="button"
-                disabled={pendingProfile !== null}
-                onClick={() => void signIn(profile)}
-              >
-                <span className={styles.avatar} aria-hidden="true">
-                  {profile.fullName.trim().charAt(0)}
-                </span>
-                <span className={styles.profileInfo}>
-                  <span className={styles.profileName}>{profile.fullName}</span>
-                  <span className={styles.profileRole}>
-                    {profile.role === "MANAGER" ? "Менеджер" : "Клиент"}
-                  </span>
-                </span>
-                <span className={styles.arrow} aria-hidden="true">
-                  {pendingProfile === profile.id ? "…" : "→"}
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          !error && (
-            <p className={styles.loading}>
-              Тестовых профилей пока нет. Выполните сидирование базы данных.
+        <div className={styles.content}>
+          <section className={styles.intro} aria-labelledby="intro-title">
+            <p className={styles.kicker}>LOZA365 · ТАМАНЬ</p>
+            <h1 id="intro-title">Твоя лоза. Твоя история. Твой год.</h1>
+            <p className={styles.introText}>
+              Выберите демонстрационный профиль, чтобы проверить клиентский чат,
+              работу ассистента и очередь менеджера.
             </p>
-          )
-        )}
+            <div className={styles.assurance}>
+              <ShieldCheck size={18} strokeWidth={1.7} aria-hidden="true" />
+              <span>Профили и данные используются только для проверки сценариев.</span>
+            </div>
+          </section>
 
-        <div className={styles.footer}>
-          <span className={styles.lock} aria-hidden="true">
-            ◈
-          </span>
-          Тестовый стенд · данные профилей демонстрационные
+          <section className={styles.selector} aria-labelledby="login-title">
+            <div className={styles.selectorHeading}>
+              <p className={styles.selectorEyebrow}>ВХОД В СИСТЕМУ</p>
+              <h2 id="login-title">Выберите профиль</h2>
+              <p>Доступные роли и тестовые аккаунты.</p>
+            </div>
+
+            {error && (
+              <p className={styles.error} role="alert">
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{error}</span>
+              </p>
+            )}
+
+            {loading ? (
+              <div className={styles.loading} role="status">
+                <LoaderCircle size={18} className={styles.spinner} aria-hidden="true" />
+                Загружаем профили…
+              </div>
+            ) : profiles.length > 0 ? (
+              <div className={styles.profileList}>
+                {profiles.map((profile) => {
+                  const isManager = profile.role === "MANAGER";
+                  const pending = pendingProfile === profile.id;
+                  return (
+                    <button
+                      className={styles.profile}
+                      key={profile.id}
+                      type="button"
+                      disabled={pendingProfile !== null}
+                      onClick={() => void signIn(profile)}
+                    >
+                      <span className={styles.avatar} aria-hidden="true">
+                        {isManager
+                          ? <Headset size={19} strokeWidth={1.7} />
+                          : <UserRound size={19} strokeWidth={1.7} />}
+                      </span>
+                      <span className={styles.profileInfo}>
+                        <strong>{profile.fullName}</strong>
+                        <span>{isManager ? "Менеджер поддержки" : "Клиент"}</span>
+                      </span>
+                      <span className={styles.profileAction}>
+                        {pending
+                          ? <LoaderCircle size={18} className={styles.spinner} aria-label="Выполняется вход" />
+                          : <ArrowRight size={18} strokeWidth={1.7} aria-hidden="true" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              !error && (
+                <p className={styles.empty}>
+                  Тестовых профилей пока нет. Выполните сидирование базы данных.
+                </p>
+              )
+            )}
+
+            <div className={styles.selectorFooter}>
+              <ShieldCheck size={15} strokeWidth={1.7} aria-hidden="true" />
+              <span>Тестовая среда · реальные действия недоступны</span>
+            </div>
+          </section>
         </div>
-      </section>
-      <div className={styles.backgroundNote} aria-hidden="true">
-        LOZA365
+
+        <footer className={styles.footer}>
+          <span>Loza365</span>
+          <span>Именная лоза на Тамани</span>
+        </footer>
       </div>
     </main>
   );
