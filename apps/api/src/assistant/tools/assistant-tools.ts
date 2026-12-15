@@ -17,7 +17,7 @@ const orderStatusLabels: Record<string, string> = {
 };
 
 const paymentStatusLabels: Record<string, string> = {
-  PAID: 'Оплачено',
+  PAID: 'Оплачена',
   PENDING: 'Ожидает оплаты',
 };
 
