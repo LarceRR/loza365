@@ -25,6 +25,14 @@ export interface AssistantSource {
   title: string;
 }
 
+export interface AssistantQuestionnaire {
+  id: string;
+  question: string;
+  selectionMode: 'single' | 'multiple';
+  options: { id: string; label: string; description?: string }[];
+  submitLabel?: string;
+}
+
 export interface AssistantConfirmationCard {
   actionId: string;
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED' | 'FAILED';
