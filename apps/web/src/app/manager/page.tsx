@@ -436,7 +436,8 @@ export default function ManagerPage() {
               )}
               {detail.status === "IN_PROGRESS" && detail.assignedTo === managerId && (
                 <>
-                  <div className={styles.quickReplies}>
+                  <div className={styles.quickReplies} role="group" aria-label="Быстрые ответы">
+                    <span className={styles.quickRepliesLabel}>Быстрые ответы</span>
                     {["Проверяю информацию.", "Спасибо за ожидание. Уточняю детали.", "Вопрос решён. Подскажите, нужна ли ещё помощь?"].map((reply) => (
                       <button type="button" key={reply} onClick={() => setDraft(reply)}>{reply}</button>
                     ))}
