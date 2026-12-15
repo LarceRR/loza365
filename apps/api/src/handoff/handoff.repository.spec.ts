@@ -90,17 +90,15 @@ describe('HandoffRepository', () => {
   it('does not allow two managers to claim the same open ticket', async () => {
     const transaction = {
       ticket: {
-        findUnique: vi.fn()
-          .mockResolvedValueOnce({
-            id: 'T-1',
-            status: 'OPEN',
-            assignedTo: null,
-            conversationId: 'CHAT-1',
-          })
-          .mockResolvedValueOnce({
-            status: 'IN_PROGRESS',
-            assignedTo: 'U8',
-          }),
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'T-1',
+          status: 'OPEN',
+          assignedTo: null,
+          conversationId: 'CHAT-1',
+        }),
+        updateMany: vi.fn(),
+      },
+      conversation: {
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
     };
@@ -117,9 +115,96 @@ describe('HandoffRepository', () => {
     await expect(repository.claimTicket('T-1', 'U12')).rejects.toBeInstanceOf(
       ConflictException,
     );
-    expect(transaction.ticket.updateMany).toHaveBeenCalledWith({
-      where: { id: 'T-1', status: 'OPEN', assignedTo: null },
-      data: { status: 'IN_PROGRESS', assignedTo: 'U12' },
+    expect(transaction.conversation.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'CHAT-1',
+        status: { in: ['AI_ACTIVE', 'WAITING_FOR_MANAGER', 'MANAGER_ACTIVE'] },
+        OR: [{ assignedManagerId: null }, { assignedManagerId: 'U12' }],
+      },
+      data: { status: 'MANAGER_ACTIVE', assignedManagerId: 'U12' },
     });
+    expect(transaction.ticket.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('lets the same manager handle another ticket in the same conversation', async () => {
+    const transaction = {
+      ticket: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'T-2',
+          status: 'OPEN',
+          assignedTo: null,
+          conversationId: 'CHAT-1',
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      conversation: {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    const prisma = {
+      $transaction: vi.fn((callback: (tx: unknown) => unknown) =>
+        callback(transaction),
+      ),
+    };
+    const audit = { record: vi.fn() };
+    const repository = new HandoffRepository(
+      prisma as unknown as PrismaService,
+      audit as unknown as AuditService,
+    );
+
+    await expect(repository.claimTicket('T-2', 'U8')).resolves.toEqual({
+      id: 'T-2',
+      conversationId: 'CHAT-1',
+    });
+    expect(transaction.conversation.updateMany).toHaveBeenCalled();
+    expect(transaction.ticket.updateMany).toHaveBeenCalledWith({
+      where: { id: 'T-2', status: 'OPEN', assignedTo: null },
+      data: { status: 'IN_PROGRESS', assignedTo: 'U8' },
+    });
+    expect(audit.record).toHaveBeenCalledWith(transaction, expect.objectContaining({
+      action: 'HANDOFF_CLAIMED',
+      actorId: 'U8',
+    }));
+  });
+
+  it('keeps the conversation in manager mode when another ticket is still in progress', async () => {
+    const transaction = {
+      ticket: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'T-1',
+          status: 'IN_PROGRESS',
+          assignedTo: 'U8',
+          conversationId: 'CHAT-1',
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue({ assignedTo: 'U8' }),
+      },
+      conversation: { update: vi.fn() },
+      message: { create: vi.fn() },
+    };
+    const prisma = {
+      $transaction: vi.fn((callback: (tx: unknown) => unknown) =>
+        callback(transaction),
+      ),
+    };
+    const audit = { record: vi.fn() };
+    const repository = new HandoffRepository(
+      prisma as unknown as PrismaService,
+      audit as unknown as AuditService,
+    );
+
+    await expect(repository.resolveTicket('T-1', 'U8')).resolves.toEqual({
+      id: 'T-1',
+      alreadyResolved: false,
+    });
+    expect(transaction.conversation.update).toHaveBeenCalledWith({
+      where: { id: 'CHAT-1' },
+      data: { status: 'MANAGER_ACTIVE', assignedManagerId: 'U8' },
+    });
+    expect(transaction.message.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        text: 'Обращение закрыто. Менеджер продолжит работу по остальным обращениям.',
+      }),
+    }));
   });
 });

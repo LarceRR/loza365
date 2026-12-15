@@ -56,7 +56,10 @@ export class PhotosService {
       .filter((assignment) => assignment.id !== currentAssignment?.id)
       .reduce((count, assignment) => count + assignment.photos.length, 0);
 
-    if (!currentAssignment && historicalPhotos > 0) {
+    if (
+      historicalPhotos > 0 &&
+      (!currentAssignment || currentAssignment.photos.length === 0)
+    ) {
       issue = {
         summary: 'Фото относится к прежней лозе',
         openQuestion: 'Проверить текущую привязку лозы и актуальность фотографий.',
@@ -228,7 +231,7 @@ export class PhotosService {
         : null,
       photos: diagnosedPhotos,
       telegramConnected,
-      historicalPhotosNotShown: !currentAssignment && historicalPhotos > 0,
+      historicalPhotosNotShown: historicalPhotos > 0,
       handoff,
       hasPhotos: diagnosedPhotos.length > 0,
       guidance: issue

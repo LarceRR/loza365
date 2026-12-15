@@ -184,4 +184,76 @@ describe('PhotosService', () => {
       summary: 'Срок повторной отправки фото истёк',
     }));
   });
+  it('does not present a previous vine photo as current after the certificate was reassigned', async () => {
+    const capturedAt = new Date('2026-11-20T10:00:00.000Z');
+    const repository = {
+      findCertificateForAccess: vi.fn().mockResolvedValue({
+        id: 'C1',
+        ownerships: [{
+          profileId: 'U1',
+          fromAt: new Date('2026-11-01T00:00:00.000Z'),
+          untilAt: null,
+        }],
+      }),
+      findAssignmentsWithPhotos: vi.fn().mockResolvedValue([
+        {
+          id: 'CURRENT',
+          fromAt: new Date('2026-12-01T00:00:00.000Z'),
+          untilAt: null,
+          vine: { variety: 'Мерло', plot: 'Б', row: 3, bush: 8 },
+          photos: [],
+        },
+        {
+          id: 'PREVIOUS',
+          fromAt: new Date('2026-10-01T00:00:00.000Z'),
+          untilAt: new Date('2026-12-01T00:00:00.000Z'),
+          vine: { variety: 'Пино Нуар', plot: 'А', row: 1, bush: 2 },
+          photos: [{
+            id: 'OLD-PHOTO',
+            stage: 'VINEYARD',
+            capturedAt,
+            reviewStatus: 'APPROVED',
+            scheduledPublicationAt: null,
+            deliveries: [{
+              channel: 'CABINET',
+              status: 'VISIBLE',
+              reason: null,
+              nextAttemptAt: null,
+              revokedAt: null,
+              attempts: [],
+            }],
+          }],
+        },
+      ]),
+      isTelegramConnected: vi.fn().mockResolvedValue(false),
+    };
+    const policy = { canViewPhotos: vi.fn().mockReturnValue({ allowed: true }) };
+    const handoff = {
+      requestFromAssistant: vi.fn().mockResolvedValue({
+        created: true,
+        ticketNumber: 55,
+        status: 'OPEN',
+        assigned: false,
+      }),
+    };
+    const service = new PhotosService(
+      repository as unknown as PhotosRepository,
+      policy as unknown as PolicyService,
+      handoff as unknown as HandoffService,
+      environment as never,
+    );
+
+    const result = await service.getDiagnostics(input);
+
+    expect(result).toMatchObject({
+      currentVine: { variety: 'Мерло', plot: 'Б', row: 3, bush: 8 },
+      photos: [],
+      historicalPhotosNotShown: true,
+      handoff: { created: true, ticketNumber: 55 },
+    });
+    expect(handoff.requestFromAssistant).toHaveBeenCalledWith(expect.objectContaining({
+      summary: 'Фото относится к прежней лозе',
+    }));
+  });
+
 });

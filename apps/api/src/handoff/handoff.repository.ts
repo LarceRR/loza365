@@ -62,7 +62,9 @@ export class HandoffRepository {
           },
         });
         if (existing) {
-          const managerId = existing.status === 'IN_PROGRESS' ? existing.assignedTo : null;
+          const managerId =
+            (existing.status === 'IN_PROGRESS' ? existing.assignedTo : null) ??
+            conversation.assignedManagerId;
           await tx.conversation.update({
             where: { id: conversation.id },
             data: {
@@ -249,7 +251,7 @@ export class HandoffRepository {
             status: true,
             profile: { select: { fullName: true } },
             messages: {
-              orderBy: { sequence: 'asc' },
+              orderBy: { sequence: 'desc' },
               take: 200,
               select: {
                 ...messageSelect,
@@ -265,7 +267,7 @@ export class HandoffRepository {
       ...ticket,
       conversation: {
         ...ticket.conversation,
-        messages: ticket.conversation.messages.map(serializeMessage),
+        messages: [...ticket.conversation.messages].reverse().map(serializeMessage),
       },
     };
   }
@@ -280,11 +282,33 @@ export class HandoffRepository {
       if (ticket.status === 'RESOLVED') {
         throw new ConflictException('Обращение уже закрыто');
       }
-      if (ticket.status === 'IN_PROGRESS' && ticket.assignedTo === managerId) {
-        return { id: ticket.id, conversationId: ticket.conversationId };
-      }
-      if (ticket.status !== 'OPEN' || ticket.assignedTo !== null) {
+      const alreadyClaimedByThisManager =
+        ticket.status === 'IN_PROGRESS' && ticket.assignedTo === managerId;
+      if (
+        !alreadyClaimedByThisManager &&
+        (ticket.status !== 'OPEN' || ticket.assignedTo !== null)
+      ) {
         throw new ConflictException('Обращение уже взял другой менеджер');
+      }
+
+      // A conversation has one active manager, even when it contains several tickets.
+      const conversationLocked = await tx.conversation.updateMany({
+        where: {
+          id: ticket.conversationId,
+          status: { in: ['AI_ACTIVE', 'WAITING_FOR_MANAGER', 'MANAGER_ACTIVE'] },
+          OR: [{ assignedManagerId: null }, { assignedManagerId: managerId }],
+        },
+        data: {
+          status: 'MANAGER_ACTIVE',
+          assignedManagerId: managerId,
+        },
+      });
+      if (conversationLocked.count !== 1) {
+        throw new ConflictException('Диалог уже ведёт другой менеджер');
+      }
+
+      if (alreadyClaimedByThisManager) {
+        return { id: ticket.id, conversationId: ticket.conversationId };
       }
 
       const claimed = await tx.ticket.updateMany({
@@ -308,13 +332,6 @@ export class HandoffRepository {
         entityId: ticket.id,
         outcome: 'SUCCESS',
         details: { conversationId: ticket.conversationId },
-      });
-      await tx.conversation.update({
-        where: { id: ticket.conversationId },
-        data: {
-          status: 'MANAGER_ACTIVE',
-          assignedManagerId: managerId,
-        },
       });
 
       return { id: ticket.id, conversationId: ticket.conversationId };
@@ -489,9 +506,36 @@ export class HandoffRepository {
         outcome: 'SUCCESS',
         details: { conversationId: ticket.conversationId },
       });
+      const remainingAssignedTicket = await tx.ticket.findFirst({
+        where: {
+          conversationId: ticket.conversationId,
+          status: 'IN_PROGRESS',
+          assignedTo: { not: null },
+        },
+        orderBy: { createdAt: 'asc' },
+        select: { assignedTo: true },
+      });
+      const remainingTicket = remainingAssignedTicket
+        ? null
+        : await tx.ticket.findFirst({
+            where: {
+              conversationId: ticket.conversationId,
+              status: { in: ['OPEN', 'IN_PROGRESS'] },
+            },
+            select: { id: true },
+          });
+      const assignedManagerId = remainingAssignedTicket?.assignedTo ?? null;
+      const hasRemainingTickets = Boolean(remainingAssignedTicket || remainingTicket);
       await tx.conversation.update({
         where: { id: ticket.conversationId },
-        data: { status: 'AI_ACTIVE', assignedManagerId: null },
+        data: {
+          status: assignedManagerId
+            ? 'MANAGER_ACTIVE'
+            : hasRemainingTickets
+              ? 'WAITING_FOR_MANAGER'
+              : 'AI_ACTIVE',
+          assignedManagerId,
+        },
       });
       await tx.message.create({
         data: {
@@ -499,8 +543,16 @@ export class HandoffRepository {
           conversationId: ticket.conversationId,
           role: 'SYSTEM',
           sentAt: new Date(),
-          text: 'Менеджер закрыл обращение. Теперь вам снова отвечает ассистент.',
-          meta: { type: 'HANDOFF_RESOLVED', ticketId },
+          text: assignedManagerId
+            ? 'Обращение закрыто. Менеджер продолжит работу по остальным обращениям.'
+            : hasRemainingTickets
+              ? 'Обращение закрыто. В диалоге осталось ещё одно обращение для менеджера.'
+              : 'Менеджер закрыл обращение. Теперь вам снова отвечает ассистент.',
+          meta: {
+            type: 'HANDOFF_RESOLVED',
+            ticketId,
+            hasRemainingTickets,
+          },
         },
       });
 
