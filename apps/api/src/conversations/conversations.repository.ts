@@ -283,7 +283,10 @@ export class ConversationsRepository {
       select: { role: true, text: true },
     });
 
-    return messages.reverse().map((message) => ({
+    return messages.reverse().map((message): {
+      role: 'USER' | 'MANAGER' | 'ASSISTANT';
+      text: string;
+    } => ({
       role: message.role === 'USER' ? 'USER' : message.role === 'MANAGER' ? 'MANAGER' : 'ASSISTANT',
       text: message.text,
     }));
