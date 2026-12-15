@@ -629,13 +629,19 @@ export default function ChatPage() {
             conversation.messages.map((message, index) => {
               const previous = conversation.messages[index - 1];
               const showDate = !previous || !isSameDay(previous.sentAt, message.sentAt);
-              const showSender = message.role !== "USER" && (!previous || previous.role !== message.role);
+              const showSender = message.role !== "USER" && message.role !== "SYSTEM" && (!previous || previous.role !== message.role);
+              const isSystemNotice = message.role === "SYSTEM" && !message.meta?.questionnaire && message.meta?.deliveryStatus !== "FAILED";
               const hasResponse = conversation.messages.some((item) => item.role === "USER" && BigInt(item.sequence) > BigInt(message.sequence));
               const previousUserMessage = conversation.messages.slice(0, index).reverse().find((item) => item.role === "USER");
               return (
               <Fragment key={message.id}>
                 {showDate && <div className={styles.dayDivider}><span>{formatDayLabel(message.sentAt)}</span></div>}
 
+                {isSystemNotice ? (
+                  <div className={styles.dayDivider} role="note">
+                    <span>{renderMessageText(message.text)}</span>
+                  </div>
+                ) : (
               <article
                 className={[
                   styles.message,
@@ -643,12 +649,11 @@ export default function ChatPage() {
                   message.role === "ASSISTANT" ? styles.assistantMessage : "",
                   message.role === "MANAGER" ? styles.managerReply : "",
                   message.role === "SYSTEM" && message.meta?.questionnaire ? styles.welcomeMessage : "",
-                  message.role === "SYSTEM" && !message.meta?.questionnaire && message.meta?.deliveryStatus !== "FAILED" ? styles.systemMessage : "",
                 ].filter(Boolean).join(" ")}
               >
                 {showSender && !(message.role === "SYSTEM" && message.meta?.questionnaire) && (
                   <div className={styles.messageMeta}>
-                    <span className={styles.role}>{message.role === "MANAGER" ? "Менеджер" : message.role === "SYSTEM" ? "Поддержка" : "Ассистент"}</span>
+                    <span className={styles.role}>{message.role === "MANAGER" ? "Менеджер" : "Ассистент"}</span>
                   </div>
                 )}
                 <p className={styles.text}>{renderMessageText(message.text)}</p>
@@ -763,6 +768,7 @@ export default function ChatPage() {
                   </section>
                 )}
               </article>
+                )}
             </Fragment>
               );
             })
