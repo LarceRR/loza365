@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { io } from "socket.io-client";
+import { useChatRealtime } from "./use-chat-realtime";
 import type {
   AssistantTask,
   ChatMessage,
@@ -188,16 +188,6 @@ export function useChatWorkspace() {
     return () => { active = false; };
   }, [loadConversation]);
 
-  useEffect(() => {
-    if (!conversation?.id) return;
-    const interval = window.setInterval(() => {
-      void loadConversation().catch(() => {
-        // Keep the last known conversation visible during a temporary network issue.
-      });
-    }, 3_000);
-    return () => window.clearInterval(interval);
-  }, [conversation?.id, loadConversation]);
-
   const applyTaskUpdate = useCallback((task: AssistantTask) => {
     let changed = false;
     const next = messagesRef.current.map((message) => {
@@ -214,54 +204,13 @@ export function useChatWorkspace() {
     }
   }, []);
 
-  // Socket.IO delivers messages and AI task transitions in real time.
-  // REST stays authoritative and repairs any missed events after reconnect.
-  useEffect(() => {
-    if (!conversation?.id) return;
-    const socket = io(`${apiUrl}/chat`, {
-      withCredentials: true,
-      transports: ["websocket", "polling"],
-      tryAllTransports: true,
-      reconnection: true,
-      reconnectionDelay: 1_000,
-      reconnectionDelayMax: 5_000,
-      timeout: 10_000,
-    });
-
-    const onMessage = (event: { conversationId: string; message: ChatMessage }) => {
-      if (event.conversationId === conversationIdRef.current) applyMessages([event.message]);
-    };
-    const onTask = (event: { conversationId: string; task: AssistantTask }) => {
-      if (event.conversationId === conversationIdRef.current) applyTaskUpdate(event.task);
-    };
-    const onConnect = () => {
-      setConnectionIssue(false);
-      void loadConversation().catch(() => {
-        // A later reconnect performs another authoritative REST synchronization.
-      });
-    };
-    const onDisconnect = () => {
-      setConnectionIssue(true);
-    };
-    const onConnectError = () => {
-      setConnectionIssue(true);
-    };
-
-    socket.on("chat:message", onMessage);
-    socket.on("chat:task", onTask);
-    socket.on("connect", onConnect);
-    socket.on("disconnect", onDisconnect);
-    socket.on("connect_error", onConnectError);
-
-    return () => {
-      socket.off("chat:message", onMessage);
-      socket.off("chat:task", onTask);
-      socket.off("connect", onConnect);
-      socket.off("disconnect", onDisconnect);
-      socket.off("connect_error", onConnectError);
-      socket.disconnect();
-    };
-  }, [conversation?.id, applyMessages, applyTaskUpdate, loadConversation]);
+  useChatRealtime({
+    conversationId: conversation?.id ?? null,
+    loadConversation,
+    applyMessages,
+    applyTaskUpdate,
+    setConnectionIssue,
+  });
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
