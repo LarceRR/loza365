@@ -151,7 +151,7 @@ export class ConversationsService {
       text,
       clientMessageId,
       requestId,
-      questionnaireAnswer,
+      ...(questionnaireAnswer ? { questionnaireAnswer } : {}),
     });
 
     if (!accepted.duplicate) {
