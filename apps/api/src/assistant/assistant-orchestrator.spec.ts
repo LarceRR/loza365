@@ -456,6 +456,88 @@ describe('AssistantOrchestrator', () => {
     await module.close();
   });
 
+
+  it('forces another questionnaire when the model asks a new question after showing a card', async () => {
+    const llm = new FakeLlmProvider([
+      {
+        content: null,
+        toolCalls: [{
+          id: 'first-questionnaire',
+          name: 'questionnaire',
+          arguments: JSON.stringify({
+            question: 'Что вас интересует?',
+            selectionMode: 'single',
+            options: [
+              { id: 'order', label: 'Заказ', description: 'Разобраться с текущим заказом.' },
+              { id: 'account', label: 'Аккаунт', description: 'Получить помощь с личным кабинетом.' },
+            ],
+          }),
+        }],
+      },
+      { content: 'Нужно ли подключить менеджера?', toolCalls: [] },
+      {
+        content: null,
+        toolCalls: [{
+          id: 'second-questionnaire',
+          name: 'questionnaire',
+          arguments: JSON.stringify({
+            question: 'Как продолжить?',
+            selectionMode: 'single',
+            options: [
+              { id: 'assistant', label: 'Продолжить с ассистентом', description: 'Остаться в текущем диалоге.' },
+              { id: 'manager', label: 'Подключить менеджера', description: 'Передать вопрос сотруднику поддержки.' },
+            ],
+          }),
+        }],
+      },
+      { content: 'Выберите один из вариантов на карточке.' },
+    ]);
+    const questionnaires = [
+      {
+        id: 'first',
+        question: 'Что вас интересует?',
+        selectionMode: 'single' as const,
+        options: [
+          { id: 'order', label: 'Заказ', description: 'Разобраться с текущим заказом.' },
+          { id: 'account', label: 'Аккаунт', description: 'Получить помощь с личным кабинетом.' },
+        ],
+      },
+      {
+        id: 'second',
+        question: 'Как продолжить?',
+        selectionMode: 'single' as const,
+        options: [
+          { id: 'assistant', label: 'Продолжить с ассистентом', description: 'Остаться в текущем диалоге.' },
+          { id: 'manager', label: 'Подключить менеджера', description: 'Передать вопрос сотруднику поддержки.' },
+        ],
+      },
+    ];
+    const tools = {
+      definitions: vi.fn().mockReturnValue([]),
+      execute: vi.fn()
+        .mockResolvedValueOnce({ data: { status: 'ready', questionnaire: questionnaires[0] } })
+        .mockResolvedValueOnce({ data: { status: 'ready', questionnaire: questionnaires[1] } }),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        AssistantOrchestrator,
+        { provide: LLM_PROVIDER, useValue: llm },
+        { provide: ToolRegistry, useValue: tools },
+        { provide: APP_ENV, useValue: { FIXED_NOW: '2026-12-16T12:00:00+03:00' } },
+      ],
+    }).compile();
+
+    const response = await module.get(AssistantOrchestrator).respond(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      [{ role: 'USER', text: 'Хочу получить консультацию.' }],
+    );
+
+    expect(response.text).not.toContain('?');
+    expect(response.questionnaire).toEqual(questionnaires[1]);
+    expect(tools.execute).toHaveBeenCalledTimes(2);
+    await module.close();
+  });
+
   it('redacts common sensitive values before sending conversation text to a model', () => {
     const result = redactSensitiveText(
       'Почта user@example.test, телефон +7 999 123-45-67, пароль: abc123 and token=abcdefghijklmnopqrstuvwxyz0123456789',
