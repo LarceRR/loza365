@@ -69,10 +69,10 @@ Product requirements: `Loza365 — технический план ИИ-аген
 
 ## Final verification
 
-- Latest full GitHub Actions run: [`49888450821`](https://github.com/LarceRR/loza365/actions/runs/49888450821).
-- Validated application commit: `6580c8ab80e7c9192660c6de1ae12dbf0cc1cc6d`.
-- Result: **success**. The workflow completed database migration and seed, API/web lint, type-check, unit tests, API E2E, API and web production builds, Playwright browser setup and Playwright UI E2E.
-- Diff against the starting revision: 33 files changed, 2,819 additions and 2,090 deletions.
+- Full application-code workflow: [`49888450821`](https://github.com/LarceRR/loza365/actions/runs/49888450821), validated application commit `6580c8ab80e7c9192660c6de1ae12dbf0cc1cc6d`, result **success**.
+- Final journal revision workflow: [`49888980878`](https://github.com/LarceRR/loza365/actions/runs/49888980878), validated docs-only commit `5d504f01317027a18adfff47ccf62382e32a0501`, result **success**.
+- Both workflows completed database migration and seed, API/web lint, type-check, unit tests, API E2E, API and web production builds, Playwright browser setup and Playwright UI E2E.
+- Diff against the starting revision: 33 files changed, 2,826 additions and 2,090 deletions.
 - Local project commands were not run in this session because the repository was edited through GitHub and no project checkout/runtime was available. GitHub Actions is the verification source of truth for this work.
 
 ## Remaining known limits (not blockers for this refactor)
