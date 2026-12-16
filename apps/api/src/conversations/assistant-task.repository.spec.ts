@@ -252,6 +252,6 @@ describe('AssistantTaskRepository.retryOrFailAssistantTask', () => {
       }),
     }));
     expect(result?.task.status).toBe('FAILED');
-    expect(result?.message.sequence).toBe('5');
+    expect(result?.message).toMatchObject({ sequence: '5' });
   });
 });
