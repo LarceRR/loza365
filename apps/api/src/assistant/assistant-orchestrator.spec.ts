@@ -443,7 +443,7 @@ describe('AssistantOrchestrator', () => {
 
     const response = await module.get(AssistantOrchestrator).respond(
       { profileId: 'U1', conversationId: 'CHAT-1' },
-      [{ role: 'USER', text: 'Помогите поменять почту.' }],
+      [{ role: 'USER', text: 'Нужна помощь с заказом.' }],
     );
 
     expect(response.questionnaire).toEqual(questionnaire);
