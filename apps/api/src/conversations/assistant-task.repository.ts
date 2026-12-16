@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isUniqueConstraintError } from '../prisma/prisma-errors.js';
 import { serializeMessage } from '../common/message.serializer.js';
+import { toPrismaJson } from '../common/prisma-json.js';
 import type { AssistantReply, ClaimedAssistantTask } from './assistant-task.types.js';
 import { assistantTaskStatusSelect } from './assistant-task.types.js';
 
@@ -122,14 +123,14 @@ export class AssistantTaskRepository {
           role: 'ASSISTANT',
           text: reply.text,
           sentAt: new Date(),
-          meta: {
+          meta: toPrismaJson({
             sources: reply.sources,
             ...(reply.confirmationCard
               ? { confirmationCard: reply.confirmationCard }
               : {}),
             ...(reply.questionnaire ? { questionnaire: reply.questionnaire } : {}),
             ...(reply.actionLink ? { actionLink: reply.actionLink } : {}),
-          },
+          }),
         },
         select: messageSelect,
       });
