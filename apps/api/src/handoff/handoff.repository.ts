@@ -7,6 +7,8 @@ import type { Prisma } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { serializeMessage } from '../common/message.serializer.js';
+import { isUniqueConstraintError } from '../prisma/prisma-errors.js';
 
 type ClientTicketInput = {
   profileId: string;
@@ -593,18 +595,3 @@ export function deriveTicketDedupKey(
     .digest('hex');
 }
 
-function serializeMessage<T extends { sequence: bigint }>(message: T) {
-  return { ...message, sequence: message.sequence.toString() };
-}
-
-function isUniqueConstraintError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null || !('code' in error)) {
-    return false;
-  }
-  const value = error as { code?: string; meta?: { code?: string } };
-  return (
-    value.code === 'P2002' ||
-    value.code === '23505' ||
-    (value.code === 'P2010' && value.meta?.code === '23505')
-  );
-}
