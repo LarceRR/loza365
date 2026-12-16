@@ -87,7 +87,7 @@ export class AssistantOrchestrator {
         toolCalls,
       });
       for (const call of toolCalls) {
-        logToolCall(call.id, call.name, call.arguments);
+        logToolCall(call.id, call.name);
         const proposalTool = call.name.startsWith('propose_');
         if (proposalTool && confirmationCard) {
           logToolResult(call.id, call.name, { error: 'ONLY_ONE_CHANGE_PER_TURN' });
@@ -255,25 +255,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function logToolCall(toolCallId: string, toolName: string, rawArguments: string) {
+function logToolCall(toolCallId: string, toolName: string) {
   logger.log(JSON.stringify({
     event: 'assistant_tool_call',
     toolCallId,
     toolName,
-    arguments: redactSensitiveText(rawArguments),
   }));
 }
 
 function logToolResult(toolCallId: string, toolName: string, data: unknown) {
-  const serialized = redactSensitiveText(JSON.stringify(data) ?? 'null');
   const error = isRecord(data) && typeof data.error === 'string' ? data.error : undefined;
   logger.log(JSON.stringify({
     event: 'assistant_tool_result',
     toolCallId,
     toolName,
     outcome: error ? 'failure' : 'success',
-    ...(error ? { reason: error } : {}),
-    result: serialized.slice(0, 2_000),
   }));
 }
 

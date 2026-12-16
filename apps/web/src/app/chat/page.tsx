@@ -60,9 +60,6 @@ type ChatMessage = {
 type SessionUser = { profileId: string; fullName: string; role: "CLIENT" | "MANAGER" };
 type Conversation = {
   id: string;
-  // Optional for compatibility with an API process that has not restarted
-  // after the latest deployment. The API still scopes the query by session.
-  profileId?: string;
   status: "AI_ACTIVE" | "WAITING_FOR_MANAGER" | "MANAGER_ACTIVE";
   messages: ChatMessage[];
 };
@@ -259,21 +256,34 @@ export default function ChatPage() {
     if (!response.ok) throw new Error("Не удалось загрузить диалог.");
     const result = await response.json() as Conversation;
     if (requestId !== loadRequestRef.current) return;
-    if (result.profileId && result.profileId !== nextProfileId) {
-      // The session changed between /auth/me and /chat/conversation.
-      // Fail closed, but never reload automatically: that could create an
-      // endless reload loop while the cookie or API process is being updated.
-      messagesRef.current = [];
-      conversationIdRef.current = null;
-      requestRef.current = null;
-      setConversation(null);
-      setError("Профиль изменился во время загрузки. Войдите в нужный аккаунт ещё раз.");
-      return;
-    }
-
     // Message cache is scoped to one conversation only. Never merge across
     // profile/account switches, even when requests finish out of order.
     const sameConversation = conversationIdRef.current === result.id;
+    if (!sameConversation) {
+      // The conversation endpoint intentionally omits its internal profile ID.
+      // Recheck the session before accepting a new conversation after the first
+      // /auth/me request, so an account switch between requests fails closed.
+      const currentAuth = await fetch(`${apiUrl}/auth/me`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (requestId !== loadRequestRef.current) return;
+      if (currentAuth.status === 401) {
+        clearSessionView();
+        router.replace("/login");
+        return;
+      }
+      if (!currentAuth.ok) throw new Error("Не удалось проверить сессию.");
+      const currentUserResult = await currentAuth.json() as { user?: SessionUser };
+      if (!currentUserResult.user || currentUserResult.user.profileId !== nextProfileId) {
+        messagesRef.current = [];
+        conversationIdRef.current = null;
+        requestRef.current = null;
+        setConversation(null);
+        setError("Профиль изменился во время загрузки. Войдите в нужный аккаунт ещё раз.");
+        return;
+      }
+    }
     const nextMessages = sameConversation
       ? mergeMessages(messagesRef.current, result.messages)
       : result.messages;

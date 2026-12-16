@@ -13,7 +13,7 @@
 .message { max-width: 370px; margin: 12px auto 0; color: var(--brand-muted); font-size: 12px; line-height: 1.7; }
 .info { display: flex; align-items: flex-start; gap: 10px; margin-top: 24px; padding: 14px; border: 1px solid var(--brand-border-soft); border-radius: 10px; background: #fcf8f2; color: var(--brand-muted); font-size: 10px; line-height: 1.55; text-align: left; }
 .info svg { flex: 0 0 auto; color: var(--brand-wine); }
-.button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; gap: 9px; margin-top: 24px; padding: 0 20px; border-radius: 9px; background: var(--brand-wine); color: #fff; font-size: 11px; font-weight: 650; transition: background 150ms ease, transform 150ms ease; }
+.button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; gap: 9px; margin-top: 24px; padding: 0 20px; border: 0; border-radius: 9px; background: var(--brand-wine); color: #fff; font-family: inherit; font-size: 11px; font-weight: 650; cursor: pointer; transition: background 150ms ease, transform 150ms ease; }
 .button:hover { transform: translateY(-1px); background: var(--brand-wine-dark); }
 .footerNote { margin-top: 24px; color: #9a8f88; font-size: 9px; line-height: 1.5; }
 .spinner { animation: spin 900ms linear infinite; }

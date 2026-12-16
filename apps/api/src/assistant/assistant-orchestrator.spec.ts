@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { Logger } from '@nestjs/common';
 import { APP_ENV } from '../config/env.js';
 import {
   AssistantOrchestrator,
@@ -9,6 +10,48 @@ import { LLM_PROVIDER } from './assistant.types.js';
 import { ToolRegistry } from './tool-registry.js';
 
 describe('AssistantOrchestrator', () => {
+  it('does not log raw tool arguments or personal data returned by tools', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const llm = new FakeLlmProvider([
+      {
+        content: null,
+        toolCalls: [{
+          id: 'tool-call-private',
+          name: 'get_certificate',
+          arguments: JSON.stringify({ code: 'PRIVATE-CODE-123', fullName: 'Анна Иванова' }),
+        }],
+      },
+      { content: 'Сертификат найден.' },
+    ]);
+    const tools = {
+      definitions: vi.fn().mockReturnValue([]),
+      execute: vi.fn().mockResolvedValue({
+        data: { recipientName: 'Анна Иванова', code: 'PRIVATE-CODE-123' },
+      }),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        AssistantOrchestrator,
+        { provide: LLM_PROVIDER, useValue: llm },
+        { provide: ToolRegistry, useValue: tools },
+        { provide: APP_ENV, useValue: { FIXED_NOW: '2026-12-14T12:00:00+03:00' } },
+      ],
+    }).compile();
+
+    await module.get(AssistantOrchestrator).respond(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      [{ role: 'USER', text: 'Проверьте сертификат' }],
+    );
+
+    const logged = log.mock.calls.map(([message]) => String(message)).join('\n');
+    expect(logged).not.toContain('Анна Иванова');
+    expect(logged).not.toContain('PRIVATE-CODE-123');
+    expect(logged).toContain('get_certificate');
+    expect(logged).toContain('assistant_tool_result');
+    log.mockRestore();
+    await module.close();
+  });
+
   it('executes validated tools and collects their sources', async () => {
     const llm = new FakeLlmProvider([
       {

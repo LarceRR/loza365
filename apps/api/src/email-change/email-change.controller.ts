@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Body, Controller, Get, Header, Param, Post, Query, UseGuards,
+  BadRequestException, Body, Controller, Get, Header, Param, Post, UseGuards,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -12,6 +12,7 @@ import { EmailChangeService } from './email-change.service.js';
 const requestIdSchema = z.string().uuid();
 const passwordSchema = z.object({ password: z.string().min(1).max(200) }).strict();
 const emailSchema = z.object({ email: z.string().trim().min(3).max(255) }).strict();
+const confirmationSchema = z.object({ token: z.string().min(32).max(200) }).strict();
 
 @Controller('account/email-change')
 @UseGuards(SessionGuard, RolesGuard)
@@ -43,12 +44,13 @@ export class EmailChangeController {
 export class EmailChangeConfirmationController {
   constructor(private readonly service: EmailChangeService) {}
 
-  @Get('confirm')
+  @Post('confirm')
   @Header('Cache-Control', 'no-store')
   @Header('Referrer-Policy', 'no-referrer')
-  confirm(@Query('token') token?: string) {
-    if (!token) throw new BadRequestException('Missing confirmation token');
-    return this.service.confirm(token);
+  confirm(@Body() body: unknown) {
+    const parsed = confirmationSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException('Invalid confirmation token');
+    return this.service.confirm(parsed.data.token);
   }
 }
 

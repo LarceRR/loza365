@@ -7,6 +7,7 @@ import { AuthModule } from './../src/auth/auth.module.js';
 import { Roles } from './../src/auth/roles.decorator.js';
 import { RolesGuard } from './../src/auth/roles.guard.js';
 import { SessionGuard } from './../src/auth/session.guard.js';
+import { ConversationsRepository } from './../src/conversations/conversations.repository.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 
 @Controller('__test/manager')
@@ -92,6 +93,66 @@ describe('AppController (e2e)', () => {
       .expect(200)
       .expect({ allowed: true });
   });
+
+  it('creates one active conversation for concurrent first access', async () => {
+    const login = await request(app.getHttpServer())
+      .post('/auth/fake-login')
+      .send({ profileId: createdProfileIds[0] })
+      .expect(201);
+    const cookie = login.headers['set-cookie'][0].split(';')[0];
+    createdSessionIds.push(cookie.slice(4).split('.')[0]);
+
+    const repository = app.get(ConversationsRepository);
+    const originalFindOrCreate = repository.findOrCreateActiveForProfile.bind(repository);
+    const requestCount = 12;
+    let firstAccessCalls = 0;
+    let releaseFirstAccess!: () => void;
+    let rejectFirstAccess!: (error: Error) => void;
+    const bothRequestsReady = new Promise<void>((resolve, reject) => {
+      releaseFirstAccess = resolve;
+      rejectFirstAccess = reject;
+    });
+    const timeout = setTimeout(
+      () => rejectFirstAccess(new Error(`Only ${firstAccessCalls} of ${requestCount} requests reached the concurrency barrier.`)),
+      10_000,
+    );
+    repository.findOrCreateActiveForProfile = async (profileId) => {
+      firstAccessCalls += 1;
+      if (firstAccessCalls === requestCount) {
+        clearTimeout(timeout);
+        releaseFirstAccess();
+      }
+      await bothRequestsReady;
+      return originalFindOrCreate(profileId);
+    };
+
+    try {
+      const results = await Promise.all(Array.from({ length: requestCount }, () =>
+        request(app.getHttpServer())
+          .get('/chat/conversation')
+          .set('Cookie', cookie)
+          .expect(200),
+      ));
+
+      expect(firstAccessCalls).toBe(requestCount);
+      expect(new Set(results.map(({ body }) => body.id)).size).toBe(1);
+      expect(results[0].body).not.toHaveProperty('profileId');
+      expect(results[0].body).not.toHaveProperty('assignedManagerId');
+      const prisma = app.get(PrismaService);
+      const conversations = await prisma.conversation.count({
+        where: { profileId: createdProfileIds[0], status: { not: 'CLOSED' } },
+      });
+      expect(conversations).toBe(1);
+      const welcomeMessages = await prisma.message.count({
+        where: { conversationId: results[0].body.id },
+      });
+      expect(welcomeMessages).toBe(1);
+    } finally {
+      clearTimeout(timeout);
+      releaseFirstAccess();
+      repository.findOrCreateActiveForProfile = originalFindOrCreate;
+    }
+  }, 15_000);
 
   afterEach(async () => {
     if (createdSessionIds.length > 0) {

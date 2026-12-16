@@ -9,10 +9,6 @@ import type {
   AssistantQuestionnaireAnswer,
 } from '../assistant/assistant.types.js';
 
-type ActiveConversation = NonNullable<
-  Awaited<ReturnType<ConversationsRepository['findActiveForProfile']>>
->;
-
 @Injectable()
 export class ConversationsService {
   constructor(
@@ -23,11 +19,9 @@ export class ConversationsService {
   ) {}
 
   async getCurrent(profile: AuthenticatedUser) {
-    let conversation = await this.conversations.findActiveForProfile(
+    const conversation = await this.conversations.findOrCreateActiveForProfile(
       profile.profileId,
     );
-    if (!conversation)
-      conversation = await this.conversations.create(profile.profileId);
 
     let messages = conversation.messages;
     if (messages.length === 0) {
@@ -77,7 +71,6 @@ export class ConversationsService {
 
     return {
       id: conversation.id,
-      profileId: profile.profileId,
       status: conversation.status,
       messages,
     };
@@ -106,8 +99,7 @@ export class ConversationsService {
   }
 
   async requestManager(profile: AuthenticatedUser) {
-    let conversation = await this.conversations.findActiveForProfile(profile.profileId);
-    if (!conversation) conversation = await this.conversations.create(profile.profileId);
+    const conversation = await this.conversations.findOrCreateActiveForProfile(profile.profileId);
     if (conversation.status === 'CLOSED') throw new ConflictException();
     if (conversation.status !== 'AI_ACTIVE') {
       return { conversationId: conversation.id, status: conversation.status, created: false };
@@ -133,15 +125,9 @@ export class ConversationsService {
     requestId?: string,
     questionnaireAnswer?: AssistantQuestionnaireAnswer,
   ) {
-    const conversation = await this.conversations.findActiveForProfile(
+    const activeConversation = await this.conversations.findOrCreateActiveForProfile(
       profile.profileId,
     );
-    let activeConversation: ActiveConversation;
-    if (!conversation) {
-      activeConversation = await this.conversations.create(profile.profileId);
-    } else {
-      activeConversation = conversation;
-    }
 
     if (activeConversation.status === 'CLOSED') throw new ConflictException();
 

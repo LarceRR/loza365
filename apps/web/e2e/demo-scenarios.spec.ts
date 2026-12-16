@@ -29,7 +29,7 @@ test('demo 2: foreign and unknown certificate codes receive the same neutral ans
   await page.route(`${api}/chat/messages`, async (route) => {
     const body = route.request().postDataJSON() as { text: string; clientMessageId: string };
     const answer = 'Не удалось найти доступный сертификат. Проверьте номер или обратитесь к менеджеру.';
-    await route.fulfill({ status: 202, json: { accepted: true, messages: [
+    await route.fulfill({ status: 202, json: { accepted: true, conversationId: 'CHAT-U1', messages: [
       { id: `U-${body.clientMessageId}`, sequence: '1', role: 'USER', text: body.text, sentAt: now, meta: null },
       message(`A-${body.clientMessageId}`, '2', answer),
     ] } });
@@ -112,17 +112,17 @@ test('demo 4: hands off the conversation, manager takes the ticket and replies i
   });
 
   await page.goto('/chat');
-  await page.getByRole('button', { name: 'Связаться с менеджером' }).click();
-  await expect(page.getByText('Ожидает менеджера')).toBeVisible();
+  await page.getByRole('button', { name: 'Связаться с менеджером', exact: true }).click();
+  await expect(page.getByText('Менеджер уведомлён')).toBeVisible();
   expect(handedOff).toBe(true);
 
   await page.goto('/manager');
-  await expect(page.getByRole('heading', { name: 'Очередь менеджера' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Обращения' })).toBeVisible();
   await page.getByRole('button', { name: /Проверить противоречивый статус фотографии/ }).click();
   await page.getByRole('button', { name: /Взять в работу/ }).click();
-  await expect(page.getByText('В работе').last()).toBeVisible();
-  await page.getByPlaceholder('Сообщение клиенту…').fill('Проверили фотографию. Коллеги уточнят статус и ответят здесь.');
-  await page.getByRole('button', { name: 'Отправить' }).click();
+  await expect(page.getByRole('combobox', { name: 'Статус обращения' })).toHaveValue('IN_PROGRESS');
+  await page.getByRole('textbox', { name: 'Ответить клиенту' }).fill('Проверили фотографию. Коллеги уточнят статус и ответят здесь.');
+  await page.getByRole('button', { name: 'Отправить сообщение' }).click();
   await expect(page.getByText('Проверили фотографию. Коллеги уточнят статус и ответят здесь.')).toBeVisible();
   expect(taken).toBe(true);
   expect(managerReplied).toBe(true);
@@ -147,21 +147,33 @@ test('email change: verifies the current password before accepting a new login e
   });
   await page.goto(`/account/email-change?req=${requestId}`);
   await page.getByLabel('Текущий пароль').fill('entered-only-in-form');
-  await page.getByRole('button', { name: 'Продолжить' }).click();
+  await page.getByRole('button', { name: 'Подтвердить аккаунт' }).click();
   await expect(page.getByLabel('Новая почта')).toBeVisible();
   await page.getByLabel('Новая почта').fill('new-login@example.test');
   await page.getByRole('button', { name: 'Отправить ссылку' }).click();
-  await expect(page.getByText('Проверьте почту')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Письмо отправлено' })).toBeVisible();
 });
 
 test('email change: dev mailbox link confirms the new login email', async ({ page }) => {
-  const token = 'browser-test-token';
+  const token = 'browser-test-token-12345678901234567890';
+  let confirmations = 0;
   await page.route(`${api}/dev/mailbox`, (route) => route.fulfill({ json: [{
-    id: 'mail-1', recipient: 'new-login@example.test', subject: 'Подтверждение смены почты Loza365',
+    id: 'mail-1', recipient: 'new-login@example.test', subject: 'Подтверждение смены почты Loza365', status: 'PENDING',
     confirmationUrl: `/account/email-change/confirm?token=${token}`, createdAt: now,
   }] }));
-  await page.route(`${api}/account/email-change/confirm?token=${token}`, (route) => route.fulfill({ json: { changed: true } }));
+  await page.route(`${api}/account/email-change/confirm`, async (route) => {
+    confirmations += 1;
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON()).toEqual({ token });
+    await route.fulfill({ json: { changed: true } });
+  });
   await page.goto('/dev/mailbox');
-  await page.getByRole('link', { name: 'Подтвердить новую почту' }).click();
-  await expect(page.getByText('Новый адрес подтверждён. Теперь он используется для входа.')).toBeVisible();
+  const confirmationLink = page.getByRole('link', { name: 'Подтвердить новую почту' });
+  await expect(confirmationLink).toHaveAttribute('href', `/account/email-change/confirm?token=${token}`);
+  await page.goto(`/account/email-change/confirm?token=${token}`);
+  await expect(page.getByRole('button', { name: 'Подтвердить новый адрес' })).toBeVisible();
+  expect(confirmations).toBe(0);
+  await page.getByRole('button', { name: 'Подтвердить новый адрес' }).dblclick();
+  await expect(page.getByText('Новый адрес подтверждён и теперь используется для входа.')).toBeVisible();
+  expect(confirmations).toBe(1);
 });

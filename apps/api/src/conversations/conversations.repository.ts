@@ -57,57 +57,54 @@ export class ConversationsRepository {
     });
   }
 
-  async findActiveForProfile(profileId: string) {
-    const conversation = await this.prisma.conversation.findFirst({
-      where: { profileId, status: { not: 'CLOSED' } },
-      orderBy: { id: 'asc' },
-      include: {
-        messages: {
-          orderBy: { sequence: 'asc' },
-          take: 100,
-          select: messageSelect,
+  async findOrCreateActiveForProfile(profileId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe(
+        'SELECT "id" FROM "profiles" WHERE "id" = $1::varchar(40) FOR UPDATE',
+        profileId,
+      );
+      const conversation = await tx.conversation.findFirst({
+        where: { profileId, status: { not: 'CLOSED' } },
+        orderBy: { id: 'asc' },
+        include: {
+          messages: {
+            orderBy: { sequence: 'asc' },
+            take: 100,
+            select: messageSelect,
+          },
         },
-      },
-    });
-    if (!conversation) return null;
-    return {
-      ...conversation,
-      messages: conversation.messages.map(serializeMessage),
-    };
-  }
-
-  async create(profileId: string) {
-    const conversation = await this.prisma.conversation.create({
-      data: { id: randomUUID(), profileId, status: 'AI_ACTIVE' },
-      include: {
-        messages: {
-          orderBy: { sequence: 'asc' },
-          take: 100,
-          select: messageSelect,
+      });
+      const activeConversation = conversation ?? await tx.conversation.create({
+        data: { id: randomUUID(), profileId, status: 'AI_ACTIVE' },
+        include: {
+          messages: {
+            orderBy: { sequence: 'asc' },
+            take: 100,
+            select: messageSelect,
+          },
         },
-      },
+      });
+      return {
+        ...activeConversation,
+        messages: activeConversation.messages.map(serializeMessage),
+      };
     });
-    return {
-      ...conversation,
-      messages: conversation.messages.map(serializeMessage),
-    };
   }
 
   async createWelcomeMessage(conversationId: string, text: string, questionnaire: AssistantQuestionnaire) {
-    const message = await this.prisma.message.upsert({
-      where: { id: conversationId },
-      create: {
+    await this.prisma.message.createMany({
+      data: [{
         id: conversationId,
         conversationId,
         role: 'ASSISTANT',
         text,
         sentAt: new Date(),
         meta: toPrismaJson({ questionnaire, proactive: true }),
-      },
-      update: {
-        role: 'ASSISTANT',
-        meta: toPrismaJson({ questionnaire, proactive: true }),
-      },
+      }],
+      skipDuplicates: true,
+    });
+    const message = await this.prisma.message.findUniqueOrThrow({
+      where: { id: conversationId },
       select: messageSelect,
     });
     return serializeMessage(message);

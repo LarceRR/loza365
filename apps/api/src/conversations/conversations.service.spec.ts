@@ -31,7 +31,7 @@ describe('ConversationsService', () => {
       meta: { questionnaire },
     };
     const repository = {
-      findActiveForProfile: vi.fn().mockResolvedValue({
+      findOrCreateActiveForProfile: vi.fn().mockResolvedValue({
         id: 'CHAT-99',
         status: 'AI_ACTIVE',
         messages: [],
@@ -73,7 +73,7 @@ describe('ConversationsService', () => {
       questionnaire,
     );
     expect(result.messages).toEqual([welcome]);
-    expect(result.profileId).toBe('U6');
+    expect(result).not.toHaveProperty('profileId');
   });
 
   it('creates the prebuilt greeting even when the questionnaire tool is unavailable', async () => {
@@ -84,7 +84,7 @@ describe('ConversationsService', () => {
       meta: {},
     };
     const repository = {
-      findActiveForProfile: vi.fn().mockResolvedValue({
+      findOrCreateActiveForProfile: vi.fn().mockResolvedValue({
         id: 'CHAT-100',
         status: 'AI_ACTIVE',
         messages: [],
@@ -121,7 +121,7 @@ describe('ConversationsService', () => {
 
   it('accepts a user message and queues AI work without waiting for the model', async () => {
     const repository = {
-      findActiveForProfile: vi.fn().mockResolvedValue({
+      findOrCreateActiveForProfile: vi.fn().mockResolvedValue({
         id: 'CHAT-51',
         status: 'AI_ACTIVE',
         messages: [],
@@ -170,7 +170,7 @@ describe('ConversationsService', () => {
     };
     const realtime = { publishMessage: vi.fn(), publishTask: vi.fn() };
     const repository = {
-      findActiveForProfile: vi.fn().mockResolvedValue({
+      findOrCreateActiveForProfile: vi.fn().mockResolvedValue({
         id: 'CHAT-1',
         status: 'AI_ACTIVE',
         messages: [],
@@ -203,7 +203,7 @@ describe('ConversationsService', () => {
 
   it('stores the message without queueing the assistant in manager mode', async () => {
     const repository = {
-      findActiveForProfile: vi.fn().mockResolvedValue({
+      findOrCreateActiveForProfile: vi.fn().mockResolvedValue({
         id: 'CHAT-52',
         status: 'MANAGER_ACTIVE',
         messages: [],

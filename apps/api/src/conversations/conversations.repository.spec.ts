@@ -122,6 +122,38 @@ describe('ConversationsRepository.enqueueUserMessage', () => {
   });
 });
 
+describe('ConversationsRepository.findOrCreateActiveForProfile', () => {
+  it('locks the profile while finding or creating its active conversation', async () => {
+    const calls: string[] = [];
+    const conversation = {
+      id: 'CHAT-1',
+      profileId: 'U1',
+      status: 'AI_ACTIVE',
+      messages: [],
+    };
+    const tx = {
+      $queryRawUnsafe: vi.fn(async () => { calls.push('lock'); return []; }),
+      conversation: {
+        findFirst: vi.fn(async () => { calls.push('find'); return null; }),
+        create: vi.fn(async () => { calls.push('create'); return conversation; }),
+      },
+    };
+    const prisma = {
+      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
+    };
+    const repository = new ConversationsRepository(prisma as any);
+
+    const result = await repository.findOrCreateActiveForProfile(conversation.profileId);
+
+    expect(result.id).toBe('CHAT-1');
+    expect(calls).toEqual(['lock', 'find', 'create']);
+    expect(tx.$queryRawUnsafe).toHaveBeenCalledWith(
+      'SELECT "id" FROM "profiles" WHERE "id" = $1::varchar(40) FOR UPDATE',
+      conversation.profileId,
+    );
+  });
+});
+
 
 describe('ConversationsRepository.createWelcomeMessage', () => {
   it('stores the proactive welcome with the assistant role and an explicit origin marker', async () => {
@@ -137,7 +169,8 @@ describe('ConversationsRepository.createWelcomeMessage', () => {
     const createdAt = new Date('2026-12-15T10:00:00.000Z');
     const prisma = {
       message: {
-        upsert: vi.fn().mockResolvedValue({
+        createMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
           id: 'CHAT-1',
           sequence: 1n,
           role: 'ASSISTANT',
@@ -155,21 +188,63 @@ describe('ConversationsRepository.createWelcomeMessage', () => {
       questionnaire,
     );
 
-    expect(prisma.message.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: 'CHAT-1' },
-      create: expect.objectContaining({
+    expect(prisma.message.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({
         id: 'CHAT-1',
         conversationId: 'CHAT-1',
         role: 'ASSISTANT',
         meta: { questionnaire, proactive: true },
-      }),
-      update: {
-        role: 'ASSISTANT',
-        meta: { questionnaire, proactive: true },
-      },
-    }));
+      })],
+      skipDuplicates: true,
+    });
+    expect(prisma.message.findUniqueOrThrow).toHaveBeenCalledWith({
+      where: { id: 'CHAT-1' },
+      select: expect.any(Object),
+    });
     expect(message.role).toBe('ASSISTANT');
     expect(message.meta).toEqual({ questionnaire, proactive: true });
+  });
+
+  it('returns the canonical welcome when another request inserted it first', async () => {
+    const questionnaire = {
+      id: 'welcome-actions',
+      question: 'Чем помочь?',
+      selectionMode: 'single' as const,
+      options: [{ id: 'order', label: 'Статус заказа', description: 'Проверить состояние заказа.' }],
+    };
+    const existing = {
+      id: 'CHAT-1',
+      sequence: 1n,
+      role: 'ASSISTANT',
+      text: 'Уже сохранённое приветствие.',
+      sentAt: new Date('2026-12-15T10:00:00.000Z'),
+      meta: { questionnaire, proactive: true },
+    };
+    const prisma = {
+      message: {
+        createMany: vi.fn().mockResolvedValue({ count: 0 }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue(existing),
+      },
+    };
+    const repository = new ConversationsRepository(prisma as unknown as PrismaService);
+
+    const result = await repository.createWelcomeMessage(
+      'CHAT-1',
+      'Новый вариант приветствия.',
+      questionnaire,
+    );
+
+    expect(prisma.message.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ id: 'CHAT-1', text: 'Новый вариант приветствия.' })],
+      skipDuplicates: true,
+    });
+    expect(prisma.message.findUniqueOrThrow).toHaveBeenCalledWith({
+      where: { id: 'CHAT-1' },
+      select: expect.any(Object),
+    });
+    expect(result.id).toBe(existing.id);
+    expect(result.text).toBe(existing.text);
+    expect(result.meta).toEqual(existing.meta);
   });
 });
 

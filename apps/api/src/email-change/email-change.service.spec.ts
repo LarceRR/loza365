@@ -34,6 +34,11 @@ function createHarness() {
       create: vi.fn(async ({ data }: any) => { state.mail = data; return data; }),
       findMany: vi.fn(async () => state.mail ? [state.mail] : []),
       deleteMany: vi.fn(async () => { state.mail = null; return { count: 1 }; }),
+      updateMany: vi.fn(async ({ where, data }: any) => {
+        if (!state.mail || state.mail.requestId !== where.requestId) return { count: 0 };
+        Object.assign(state.mail, data);
+        return { count: 1 };
+      }),
     },
     auditLog: { create: vi.fn(async ({ data }: any) => { state.audit.push(data); return data; }) },
   };
