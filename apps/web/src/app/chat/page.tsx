@@ -86,6 +86,7 @@ export default function ChatPage() {
     handleChangeAction,
     signOut,
     requestManager,
+    sendText,
     sendMessage,
     handleQuestionnaireOption,
     submitQuestionnaire,
