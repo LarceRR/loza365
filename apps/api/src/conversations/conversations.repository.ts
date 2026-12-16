@@ -341,7 +341,7 @@ export class ConversationsRepository {
       'RETURNING task."id", task."conversation_id" AS "conversationId",',
       '  task."message_id" AS "messageId", task."attempts",',
       '  task."max_attempts" AS "maxAttempts", task."lock_token" AS "lockToken",',
-      '  task."request_id" AS "requestId",'
+      '  task."request_id" AS "requestId",',
       '  (SELECT c."profile_id" FROM "conversations" c WHERE c."id" = task."conversation_id") AS "profileId"',
     ].join('\n');
 
