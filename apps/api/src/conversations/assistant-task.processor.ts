@@ -10,6 +10,7 @@ import { ConversationsRepository } from './conversations.repository.js';
 import { ConversationsGateway } from './conversations.gateway.js';
 import { HandoffService } from '../handoff/handoff.service.js';
 import { requestContext } from '../common/request-context.js';
+import { redactLogMessage } from '../common/pino-logger.js';
 
 const POLL_INTERVAL_MS = 750;
 const BASE_RETRY_DELAY_MS = 2_000;
@@ -114,8 +115,17 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
           error instanceof Error && /^[A-Za-z][A-Za-z0-9]{0,60}$/.test(error.name)
             ? error.name
             : 'UnknownError';
+        const rawErrorMessage =
+          error instanceof Error ? error.message : String(error);
+        const errorMessage = redactLogMessage(rawErrorMessage).slice(0, 500);
         this.logger.warn(
-          `Assistant task ${task.id} failed on attempt ${task.attempts} (${errorType})`,
+          JSON.stringify({
+            event: 'assistant_task_failed',
+            attempt: task.attempts,
+            maxAttempts: task.maxAttempts,
+            errorType,
+            errorMessage,
+          }),
         );
       }
     } finally {
