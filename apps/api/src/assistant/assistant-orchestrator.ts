@@ -7,6 +7,7 @@ import type {
   AssistantQuestionnaire,
   AssistantSource,
   AssistantToolContext,
+  AssistantQuestionnaireAnswer,
   ChatMessage,
   LlmProvider,
 } from './assistant.types.js';
@@ -26,8 +27,15 @@ export class AssistantOrchestrator {
 
   async respond(
     context: AssistantToolContext,
-    history: { role: 'USER' | 'ASSISTANT' | 'MANAGER'; text: string }[],
+    history: {
+      role: 'USER' | 'ASSISTANT' | 'MANAGER';
+      text: string;
+      questionnaireAnswer?: AssistantQuestionnaireAnswer;
+    }[],
   ) {
+    const emailResponse = await this.handleEmailChangeIntent(context, history);
+    if (emailResponse) return emailResponse;
+
     const messages: ChatMessage[] = [
       {
         role: 'system',
@@ -35,13 +43,16 @@ export class AssistantOrchestrator {
       },
       ...history.slice(-MAX_HISTORY).map((message): ChatMessage => ({
         role: message.role === 'USER' ? 'user' : 'assistant',
-        content: redactSensitiveText(message.text),
+        content: message.questionnaireAnswer
+          ? formatQuestionnaireAnswer(message.questionnaireAnswer)
+          : redactSensitiveText(message.text),
       })),
     ];
     const sources = new Map<string, AssistantSource>();
     let confirmationCard: AssistantConfirmationCard | undefined;
     let questionnaire: AssistantQuestionnaire | undefined;
     let actionLink: { label: string; url: string } | undefined;
+    let questionRepairAttempted = false;
 
     for (let iteration = 0; iteration < MAX_ITERATIONS; iteration += 1) {
       const response = await this.llm.chat({
@@ -51,6 +62,26 @@ export class AssistantOrchestrator {
 
       if (response.toolCalls.length === 0) {
         const text = response.content?.trim().slice(0, 4_000);
+        if (text && !questionnaire && containsUnstructuredQuestion(text)) {
+          if (!questionRepairAttempted) {
+            questionRepairAttempted = true;
+            messages.push({ role: 'assistant', content: text });
+            messages.push({
+              role: 'system',
+              content: 'ФОРМАТНЫЙ КОНТРОЛЬ: предыдущий ответ содержит вопрос или просьбу уточнить в обычном тексте. Это запрещено. Не задавай вопрос текстом. Вызови инструмент questionnaire с 2–6 конкретными вариантами, если для продолжения нужна информация. Варианты должны учитывать всю историю и уже выбранные клиентом ответы. После вызова инструмента верни краткую фразу без вопросительного знака. Не повторяй уже заданный вопрос.',
+            });
+            continue;
+          }
+
+          logger.warn('Discarded an unstructured assistant question after questionnaire repair');
+          return {
+            text: 'Не удалось подготовить карточку вариантов ответа. Я не буду просить вас уточнять это обычным сообщением. Попробуйте отправить запрос ещё раз.',
+            sources: [...sources.values()],
+            ...(confirmationCard ? { confirmationCard } : {}),
+            ...(actionLink ? { actionLink } : {}),
+          };
+        }
+
         return {
           text:
             text ||
@@ -117,6 +148,102 @@ export class AssistantOrchestrator {
       ...(actionLink ? { actionLink } : {}),
     };
   }
+
+  private async handleEmailChangeIntent(
+    context: AssistantToolContext,
+    history: {
+      role: 'USER' | 'ASSISTANT' | 'MANAGER';
+      text: string;
+      questionnaireAnswer?: AssistantQuestionnaireAnswer;
+    }[],
+  ) {
+    const latest = history.at(-1);
+    if (!latest || latest.role !== 'USER') return null;
+
+    const text = latest.text.trim();
+    const answer = latest.questionnaireAnswer;
+    const answerText = answer?.selections.map((selection) => selection.label).join('; ') ?? text;
+    const emailContext = Boolean(
+      (answer && /почт|e-?mail/iu.test(answer.question)) ||
+      history.slice(-8).some((message) => /почт|e-?mail/iu.test(message.text)),
+    );
+    const combined = `${text} ${answerText} ${answer?.question ?? ''}`;
+
+    if (
+      emailContext &&
+      /доставк|подар/iu.test(combined)
+    ) {
+      return {
+        text: 'Понял: речь о почте для доставки или подарка, а не о почте для входа в личный кабинет. Защищённая форма смены логина здесь не подходит. Адрес доставки относится к данным заказа, а почта получателя — к данным подарка. Такие данные меняются в настройках соответствующего заказа или сертификата либо через менеджера. Для помощи менеджера нажмите «Связаться с менеджером» вверху чата.',
+        sources: [],
+      };
+    }
+
+    if (
+      emailContext &&
+      /почт|e-?mail/iu.test(combined) &&
+      /вход|логин|личн.{0,12}кабинет/iu.test(combined)
+    ) {
+      const result = await this.tools.execute(context, 'start_login_email_change', '{}');
+      const actionLink = readEmailChangeLink(result.data);
+      return {
+        text: actionLink
+          ? 'Для смены почты входа откройте защищённую форму. Сначала подтвердите текущий пароль, затем укажите новый адрес. Старый адрес останется активным до подтверждения нового.'
+          : 'Не удалось открыть защищённую форму смены почты. Попробуйте повторить запрос позже.',
+        sources: [],
+        ...(actionLink ? { actionLink } : {}),
+      };
+    }
+
+    if (!isEmailChangeRequest(text)) return null;
+
+    const result = await this.tools.execute(
+      context,
+      'questionnaire',
+      JSON.stringify({
+        question: 'Какую почту нужно изменить?',
+        selectionMode: 'single',
+        options: [
+          {
+            id: 'login_email',
+            label: 'Почту для входа в личный кабинет',
+            description: 'Изменить адрес, с которым вы входите в аккаунт.',
+          },
+          {
+            id: 'delivery_or_gift_email',
+            label: 'Почту для доставки или подарка',
+            description: 'Изменить адрес заказа или контакты получателя подарка.',
+          },
+        ],
+      }),
+    );
+    const questionnaire = readQuestionnaire(result.data);
+    return {
+      text: questionnaire
+        ? 'Выберите подходящий вариант, и я сразу продолжу по нужному сценарию.'
+        : 'Не удалось подготовить варианты ответа. Попробуйте отправить сообщение ещё раз.',
+      sources: [],
+      ...(questionnaire ? { questionnaire } : {}),
+    };
+  }
+}
+
+function isEmailChangeRequest(text: string): boolean {
+  return /(?:помен\w*|смен\w*|измен\w*|обнов\w*|замен\w*|исправ\w*).{0,40}(?:почт|e-?mail)|(?:почт|e-?mail).{0,40}(?:помен\w*|смен\w*|измен\w*|обнов\w*|замен\w*|исправ\w*)|(?:помоги|поможешь|можешь).{0,25}почт/iu.test(text);
+}
+
+function formatQuestionnaireAnswer(answer: AssistantQuestionnaireAnswer): string {
+  const selected = answer.selections.map((selection) => selection.label).join('; ');
+  return redactSensitiveText(
+    `Ответ на карточку выбора. Вопрос ассистента: ${answer.question}. Пользователь выбрал: ${selected}.`,
+  );
+}
+
+function containsUnstructuredQuestion(text: string): boolean {
+  return (
+    text.includes('?') ||
+    /\b(?:уточните|подскажите|напишите|скажите|укажите|выберите вариант|какую именно|какой именно|какая именно|что именно)\b/iu.test(text)
+  );
 }
 
 function readEmailChangeLink(value: unknown): { label: string; url: string } | null {
