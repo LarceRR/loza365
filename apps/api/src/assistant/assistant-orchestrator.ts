@@ -60,7 +60,6 @@ export class AssistantOrchestrator {
           sources: [...sources.values()],
           ...(confirmationCard ? { confirmationCard } : {}),
           ...(questionnaire ? { questionnaire } : {}),
-      ...(actionLink ? { actionLink } : {}),
           ...(actionLink ? { actionLink } : {}),
         };
       }
@@ -115,6 +114,7 @@ export class AssistantOrchestrator {
       sources: [...sources.values()],
       ...(confirmationCard ? { confirmationCard } : {}),
       ...(questionnaire ? { questionnaire } : {}),
+      ...(actionLink ? { actionLink } : {}),
     };
   }
 }
