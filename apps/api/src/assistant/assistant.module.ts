@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/audit.module.js';
+import { EmailChangeModule } from '../email-change/email-change.module.js';
 import { CertificatesModule } from '../certificates/certificates.module.js';
 import { ChangeRequestsModule } from '../change-requests/change-requests.module.js';
 import { KnowledgeModule } from '../knowledge/knowledge.module.js';
@@ -13,6 +15,8 @@ import { ToolRegistry } from './tool-registry.js';
 
 @Module({
   imports: [
+    AuditModule,
+    EmailChangeModule,
     CertificatesModule,
     ChangeRequestsModule,
     KnowledgeModule,

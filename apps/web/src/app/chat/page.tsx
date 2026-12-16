@@ -43,6 +43,7 @@ type ChatMessage = {
   sentAt: string;
   meta: {
     sources?: Source[];
+    actionLink?: { label: string; url: string };
     confirmationCard?: ConfirmationCard;
     questionnaire?: Questionnaire;
     proactive?: boolean;
@@ -658,6 +659,11 @@ export default function ChatPage() {
                   </div>
                 )}
                 <p className={styles.text}>{renderMessageText(message.text)}</p>
+                {message.meta?.actionLink && (
+                  <a className={styles.actionLink} href={message.meta.actionLink.url}>
+                    {message.meta.actionLink.label}
+                  </a>
+                )}
                 <div className={styles.messageFooter}>
                   <time className={styles.messageTime} dateTime={message.sentAt}>
                     {new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}

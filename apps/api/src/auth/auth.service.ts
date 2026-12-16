@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import { APP_ENV } from '../config/env.js';
 import type { AppEnvironment } from '../config/env.js';
 import { signSessionId } from './session.guard.js';
@@ -17,6 +18,7 @@ const SESSION_DURATION_MS = 1000 * 60 * 60 * 24 * 7;
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
     @Inject(APP_ENV) private readonly environment: AppEnvironment,
   ) {}
 
@@ -48,6 +50,13 @@ export class AuthService {
     const session = await this.prisma.session.create({
       data: { id, profileId: profile.id, expiresAt },
     });
+    await this.prisma.$transaction(async (tx) => this.audit.record(tx, {
+      actorId: profile.id,
+      action: 'LOGIN',
+      entity: 'SESSION',
+      entityId: session.id,
+      outcome: 'SUCCESS',
+    }));
 
     return {
       cookieValue: signSessionId(session.id, this.environment.COOKIE_SECRET),
@@ -61,6 +70,17 @@ export class AuthService {
   }
 
   async logout(sessionId: string): Promise<void> {
-    await this.prisma.session.delete({ where: { id: sessionId } });
+    const session = await this.prisma.session.findUnique({ where: { id: sessionId }, select: { profileId: true } });
+    if (!session) return;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.session.delete({ where: { id: sessionId } });
+      await this.audit.record(tx, {
+        actorId: session.profileId,
+        action: 'LOGOUT',
+        entity: 'SESSION',
+        entityId: sessionId,
+        outcome: 'SUCCESS',
+      });
+    });
   }
 }

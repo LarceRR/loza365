@@ -9,6 +9,7 @@ import { AssistantOrchestrator } from '../assistant/assistant-orchestrator.js';
 import { ConversationsRepository } from './conversations.repository.js';
 import { ConversationsGateway } from './conversations.gateway.js';
 import { HandoffService } from '../handoff/handoff.service.js';
+import { requestContext } from '../common/request-context.js';
 
 const POLL_INTERVAL_MS = 750;
 const BASE_RETRY_DELAY_MS = 2_000;
@@ -45,39 +46,43 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
     try {
       task = await this.conversations.claimNextAssistantTask();
       if (!task) return;
+      const claimedTask = task;
 
-      const processingStatus = await this.conversations.getAssistantTask(task.profileId, task.id);
-      if (processingStatus) this.realtime.publishTask(task.conversationId, processingStatus);
+      const processingStatus = await this.conversations.getAssistantTask(claimedTask.profileId, claimedTask.id);
+      if (processingStatus) this.realtime.publishTask(claimedTask.conversationId, processingStatus);
 
-      if (task.attempts > task.maxAttempts) {
-        const failed = await this.conversations.retryOrFailAssistantTask(task, 0);
+      if (claimedTask.attempts > claimedTask.maxAttempts) {
+        const failed = await this.conversations.retryOrFailAssistantTask(claimedTask, 0);
         if (failed) {
-          if (failed.message) this.realtime.publishMessage(task.conversationId, failed.message);
-          this.realtime.publishTask(task.conversationId, failed.task);
+          if (failed.message) this.realtime.publishMessage(claimedTask.conversationId, failed.message);
+          this.realtime.publishTask(claimedTask.conversationId, failed.task);
           if (failed.task.status === 'FAILED') {
-            await this.createProviderFailureHandoff(task);
+            await this.createProviderFailureHandoff(claimedTask);
           }
         }
         return;
       }
 
       const history = await this.conversations.getAssistantHistory(
-        task.conversationId,
-        task.messageId,
+        claimedTask.conversationId,
+        claimedTask.messageId,
       );
-      const reply = await this.assistant.respond(
+      const respond = () => this.assistant.respond(
         {
-          profileId: task.profileId,
-          conversationId: task.conversationId,
-          assistantTaskId: task.id,
+          profileId: claimedTask.profileId,
+          conversationId: claimedTask.conversationId,
+          assistantTaskId: claimedTask.id,
         },
         history,
       );
-      const completed = await this.conversations.completeAssistantTask(task, reply);
+      const reply = claimedTask.requestId
+        ? await requestContext.run(claimedTask.requestId, respond)
+        : await respond();
+      const completed = await this.conversations.completeAssistantTask(claimedTask, reply);
       if (completed) {
         // Keep the typing bubble visible until the assistant reply is delivered.
-        this.realtime.publishMessage(task.conversationId, completed.message);
-        this.realtime.publishTask(task.conversationId, completed.task);
+        this.realtime.publishMessage(claimedTask.conversationId, completed.message);
+        this.realtime.publishTask(claimedTask.conversationId, completed.task);
       }
     } catch (error) {
       if (!task) {
@@ -121,7 +126,7 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
   private async createProviderFailureHandoff(task: NonNullable<Awaited<ReturnType<ConversationsRepository['claimNextAssistantTask']>>>) {
     if (!this.handoff) return;
     try {
-      const result = await this.handoff.requestFromSystem({
+      const requestHandoff = () => this.handoff!.requestFromSystem({
         profileId: task.profileId,
         conversationId: task.conversationId,
         summary: 'Ассистент временно недоступен',
@@ -132,6 +137,9 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
         openQuestion: 'Проверить доступность ассистента и ответить клиенту.',
         priority: 'URGENT',
       });
+      const result = task.requestId
+        ? await requestContext.run(task.requestId, requestHandoff)
+        : await requestHandoff();
       if (result.message) {
         this.realtime.publishMessage(task.conversationId, result.message);
       }

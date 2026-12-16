@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: loza365
+          POSTGRES_PASSWORD: loza365
+          POSTGRES_DB: loza365
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U loza365 -d loza365"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://loza365:loza365@localhost:5432/loza365?schema=public
+      WEB_ORIGIN: http://127.0.0.1:3100
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:3999
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --no-frozen-lockfile
+      - name: Generate ephemeral test credentials
+        run: |
+          echo "COOKIE_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "DEMO_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+      - run: pnpm --filter @loza365/api exec prisma generate
+      - run: pnpm db:migrate
+      - run: pnpm db:seed
+      - run: pnpm lint:api
+      - run: pnpm lint:web
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm test:e2e
+      - run: pnpm build:api
+      - run: pnpm build:web
+      - run: pnpm --filter @loza365/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e:ui

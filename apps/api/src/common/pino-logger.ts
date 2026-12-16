@@ -1,6 +1,13 @@
 import { Injectable, LoggerService } from '@nestjs/common';
 import pino from 'pino';
 
+export function redactLogMessage(value: string): string {
+  return value
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]')
+    .replace(/\+?\d(?:[\s().-]*\d){9,14}/g, '[redacted-phone]')
+    .replace(/(password|пароль|token|токен|authorization|cookie)(\s*[:=]\s*)\S+/gi, '$1$2[REDACTED]')
+    .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[REDACTED-TOKEN]');
+}
 const logger = pino({
   redact: [
     'password',
@@ -41,28 +48,28 @@ const logger = pino({
 
 @Injectable()
 export class PinoLogger implements LoggerService {
-  log(message: unknown, ...optionalParams: unknown[]): void {
-    logger.info({ context: optionalParams[0] }, String(message));
+  log(message: unknown, ..._optionalParams: unknown[]): void {
+    logger.info({ context: '[structured context omitted]' }, redactLogMessage(String(message)));
   }
 
-  error(message: unknown, ...optionalParams: unknown[]): void {
-    logger.error({ context: optionalParams[0] }, String(message));
+  error(message: unknown, ..._optionalParams: unknown[]): void {
+    logger.error({ context: '[structured context omitted]' }, redactLogMessage(String(message)));
   }
 
-  warn(message: unknown, ...optionalParams: unknown[]): void {
-    logger.warn({ context: optionalParams[0] }, String(message));
+  warn(message: unknown, ..._optionalParams: unknown[]): void {
+    logger.warn({ context: '[structured context omitted]' }, redactLogMessage(String(message)));
   }
 
-  debug(message: unknown, ...optionalParams: unknown[]): void {
-    logger.debug({ context: optionalParams[0] }, String(message));
+  debug(message: unknown, ..._optionalParams: unknown[]): void {
+    logger.debug({ context: '[structured context omitted]' }, redactLogMessage(String(message)));
   }
 
-  verbose(message: unknown, ...optionalParams: unknown[]): void {
-    logger.trace({ context: optionalParams[0] }, String(message));
+  verbose(message: unknown, ..._optionalParams: unknown[]): void {
+    logger.trace({ context: '[structured context omitted]' }, redactLogMessage(String(message)));
   }
 
-  fatal(message: unknown, ...optionalParams: unknown[]): void {
-    logger.fatal({ context: optionalParams[0] }, String(message));
+  fatal(message: unknown, ..._optionalParams: unknown[]): void {
+    logger.fatal({ context: '[structured context omitted]' }, redactLogMessage(String(message)));
   }
 
   httpRequest(fields: {

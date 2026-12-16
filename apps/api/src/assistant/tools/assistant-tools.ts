@@ -7,6 +7,7 @@ import { KnowledgeService } from '../../knowledge/knowledge.service.js';
 import { OrdersService } from '../../orders/orders.service.js';
 import { PhotosService } from '../../photos/photos.service.js';
 import { HandoffService } from '../../handoff/handoff.service.js';
+import { EmailChangeService } from '../../email-change/email-change.service.js';
 import { defineAssistantTool } from '../assistant.types.js';
 import type { AssistantTool } from '../assistant.types.js';
 
@@ -83,6 +84,7 @@ export class AssistantTools {
     private readonly changes: ChangeRequestsService,
     private readonly photos: PhotosService,
     private readonly handoff: HandoffService,
+    private readonly emailChange: EmailChangeService,
   ) {}
 
   all(): AssistantTool[] {
@@ -249,6 +251,12 @@ export class AssistantTools {
             priority: input.priority,
           }),
         }),
+      }),
+      defineAssistantTool({
+        name: 'start_login_email_change',
+        description: 'Start a protected off-chat change of the signed-in account login email. Use only after clarifying that the customer means login email, not delivery or gift recipient email. Never ask for a password or verification code in chat. Returns a protected form URL; do not claim the email has changed.',
+        schema: z.object({}).strict(),
+        execute: async (context) => ({ data: await this.emailChange.start(context.profileId) }),
       }),
       defineAssistantTool({
         name: 'propose_profile_name_change',

@@ -84,7 +84,8 @@ describe('AuthService', () => {
       COOKIE_SECRET: 'production-cookie-secret-should-be-random',
       DATABASE_URL: 'postgresql://app:secret@localhost:5432/app',
     });
-    const service = new AuthService(prisma, environment);
+    const audit = { record: vi.fn() } as never;
+    const service = new AuthService(prisma, audit, environment);
 
     await expect(
       service.fakeLogin('00000000-0000-4000-8000-000000000001'),

@@ -104,6 +104,7 @@ export class ConversationsController {
       user,
       parsed.data.text,
       parsed.data.clientMessageId,
+      request.requestId,
     );
   }
 }

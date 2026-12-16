@@ -127,6 +127,7 @@ export class ConversationsService {
     profile: AuthenticatedUser,
     text: string,
     clientMessageId: string,
+    requestId?: string,
   ) {
     const conversation = await this.conversations.findActiveForProfile(
       profile.profileId,
@@ -145,6 +146,7 @@ export class ConversationsService {
       senderId: profile.profileId,
       text,
       clientMessageId,
+      requestId,
     });
 
     if (!accepted.duplicate) {

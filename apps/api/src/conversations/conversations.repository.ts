@@ -12,6 +12,7 @@ type ClaimedAssistantTask = {
   attempts: number;
   maxAttempts: number;
   lockToken: string;
+  requestId?: string | null;
 };
 
 type AssistantReply = {
@@ -19,6 +20,7 @@ type AssistantReply = {
   sources: unknown[];
   confirmationCard?: unknown;
   questionnaire?: AssistantQuestionnaire;
+  actionLink?: { label: string; url: string };
 };
 
 const taskStatusSelect = {
@@ -339,6 +341,7 @@ export class ConversationsRepository {
       'RETURNING task."id", task."conversation_id" AS "conversationId",',
       '  task."message_id" AS "messageId", task."attempts",',
       '  task."max_attempts" AS "maxAttempts", task."lock_token" AS "lockToken",',
+      '  task."request_id" AS "requestId",'
       '  (SELECT c."profile_id" FROM "conversations" c WHERE c."id" = task."conversation_id") AS "profileId"',
     ].join('\n');
 
@@ -399,6 +402,7 @@ export class ConversationsRepository {
               ? { confirmationCard: reply.confirmationCard }
               : {}),
             ...(reply.questionnaire ? { questionnaire: reply.questionnaire } : {}),
+            ...(reply.actionLink ? { actionLink: reply.actionLink } : {}),
           }),
         },
         select: messageSelect,

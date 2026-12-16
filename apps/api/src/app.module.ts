@@ -12,6 +12,7 @@ import { PolicyModule } from './policy/policy.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
 import { ConversationsModule } from './conversations/conversations.module.js';
 import { HandoffModule } from './handoff/handoff.module.js';
+import { EmailChangeModule } from './email-change/email-change.module.js';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { HandoffModule } from './handoff/handoff.module.js';
     KnowledgeModule,
     ConversationsModule,
     HandoffModule,
+    EmailChangeModule,
   ],
   controllers: [AppController],
   providers: [AppService, PinoLogger],
