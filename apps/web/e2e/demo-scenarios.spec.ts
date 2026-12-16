@@ -35,7 +35,7 @@ test('demo 2: foreign and unknown certificate codes receive the same neutral ans
     ] } });
   });
   await page.goto('/chat');
-  const composer = page.getByLabel('Сообщение');
+  const composer = page.getByRole('textbox', { name: 'Сообщение' });
   const answers: string[] = [];
   for (const code of ['LZ-26-7305', 'LZ-26-7312']) {
     await composer.fill(`Покажите сертификат ${code}`);
@@ -112,7 +112,7 @@ test('demo 4: hands off the conversation, manager takes the ticket and replies i
   });
 
   await page.goto('/chat');
-  await page.getByRole('button', { name: 'Позвать менеджера' }).click();
+  await page.getByRole('button', { name: 'Связаться с менеджером' }).click();
   await expect(page.getByText('Ожидает менеджера')).toBeVisible();
   expect(handedOff).toBe(true);
 
