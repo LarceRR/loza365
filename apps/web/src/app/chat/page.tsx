@@ -278,7 +278,7 @@ export default function ChatPage() {
 
   useEffect(() => {
     let active = true;
-    void loadConversation()
+    void Promise.resolve().then(loadConversation)
       .catch(() => {
         if (active) setError("Не удалось загрузить чат. Обновите страницу.");
       })
