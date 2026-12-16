@@ -399,18 +399,18 @@ describe('AssistantOrchestrator', () => {
 
   it('repairs a plain-text clarification by requiring the questionnaire tool', async () => {
     const llm = new FakeLlmProvider([
-      { content: 'Какую именно почту нужно изменить?', toolCalls: [] },
+      { content: 'Какой именно заказ нужно проверить?', toolCalls: [] },
       {
         content: null,
         toolCalls: [{
           id: 'forced-questionnaire',
           name: 'questionnaire',
           arguments: JSON.stringify({
-            question: 'Какую почту нужно изменить?',
+            question: 'Какой заказ нужно проверить?',
             selectionMode: 'single',
             options: [
-              { id: 'login', label: 'Почту для входа', description: 'Изменить адрес входа в личный кабинет.' },
-              { id: 'delivery', label: 'Почту для доставки', description: 'Изменить адрес, связанный с заказом.' },
+              { id: 'status', label: 'Статус заказа', description: 'Проверить состояние заказа и его этап.' },
+              { id: 'payment', label: 'Оплата заказа', description: 'Проверить, поступила ли оплата заказа.' },
             ],
           }),
         }],
@@ -419,11 +419,11 @@ describe('AssistantOrchestrator', () => {
     ]);
     const questionnaire = {
       id: 'question-repaired',
-      question: 'Какую почту нужно изменить?',
+      question: 'Какой заказ нужно проверить?',
       selectionMode: 'single' as const,
       options: [
-        { id: 'login', label: 'Почту для входа', description: 'Изменить адрес входа в личный кабинет.' },
-        { id: 'delivery', label: 'Почту для доставки', description: 'Изменить адрес, связанный с заказом.' },
+        { id: 'status', label: 'Статус заказа', description: 'Проверить состояние заказа и его этап.' },
+        { id: 'payment', label: 'Оплата заказа', description: 'Проверить, поступила ли оплата заказа.' },
       ],
     };
     const tools = {
