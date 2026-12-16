@@ -45,6 +45,23 @@ The web app is available at http://localhost:3000 and the API at http://localhos
 
 The assistant uses OpenRouter outside production. Set OPENROUTER_API_KEY in .env; OPENROUTER_MODEL defaults to openai/gpt-4o-mini. The provider is disabled in production until an approved provider is configured. Do not send real customer data to the demo provider.
 
+## Environment variables
+
+The names and example values are listed in .env.example.
+
+| Variable | Purpose | Default or requirement |
+|---|---|---|
+| DATABASE_URL | PostgreSQL connection string | Local Compose database on port 5433 |
+| COOKIE_SECRET | Signs session cookies | At least 32 characters and explicitly set in production |
+| DEMO_PASSWORD | Seeded password hash used by the email-change demo | loza365-demo-password |
+| FIXED_NOW | Clock used for deterministic demo rules | 2026-12-14T12:00:00+03:00 |
+| WEB_ORIGIN | Allowed browser origin for credentialed requests | http://localhost:3000 |
+| NEXT_PUBLIC_API_URL | API base URL used by the web app | http://localhost:3001 |
+| OPENROUTER_API_KEY | Enables the external LLM provider outside production | No default; configure a test key |
+| OPENROUTER_MODEL | OpenRouter model identifier | openai/gpt-4o-mini |
+
+Do not reuse demo defaults for production secrets. The local profile selector uses fake login and does not ask for DEMO_PASSWORD.
+
 ## Verification
 
 Run the checks relevant to the change:
