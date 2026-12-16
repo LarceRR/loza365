@@ -264,49 +264,17 @@ describe('AssistantOrchestrator', () => {
   });
 
 
-  it('uses the questionnaire tool immediately for an ambiguous email change request', async () => {
-    const llm = new FakeLlmProvider([]);
-    const questionnaire = {
-      id: 'email-question',
-      question: 'Какую почту нужно изменить?',
-      selectionMode: 'single' as const,
-      options: [
-        { id: 'login_email', label: 'Почту для входа в личный кабинет', description: 'Изменить адрес, с которым вы входите в аккаунт.' },
-        { id: 'delivery_or_gift_email', label: 'Почту для доставки или подарка', description: 'Изменить адрес заказа или контакты получателя подарка.' },
-      ],
-    };
-    const tools = {
-      definitions: vi.fn().mockReturnValue([]),
-      execute: vi.fn().mockResolvedValue({
-        data: { status: 'ready', questionnaire },
+  it('lets the model decide when to ask and preserves questionnaire answers in conversation context', async () => {
+    let capturedMessages: Array<{ role: string; content: string }> = [];
+    const llm = {
+      chat: vi.fn(async (input: { messages: Array<{ role: string; content: string }> }) => {
+        capturedMessages = input.messages;
+        return {
+          content: 'Почта для доставки относится к данным заказа, а не к логину.',
+          toolCalls: [],
+        };
       }),
     };
-    const module = await Test.createTestingModule({
-      providers: [
-        AssistantOrchestrator,
-        { provide: LLM_PROVIDER, useValue: llm },
-        { provide: ToolRegistry, useValue: tools },
-        { provide: APP_ENV, useValue: { FIXED_NOW: '2026-12-16T12:00:00+03:00' } },
-      ],
-    }).compile();
-
-    const response = await module.get(AssistantOrchestrator).respond(
-      { profileId: 'U1', conversationId: 'CHAT-1' },
-      [{ role: 'USER', text: 'Поможешь поменять почту?' }],
-    );
-
-    expect(response.questionnaire).toEqual(questionnaire);
-    expect(response.text).not.toContain('?');
-    expect(tools.execute).toHaveBeenCalledWith(
-      { profileId: 'U1', conversationId: 'CHAT-1' },
-      'questionnaire',
-      expect.stringContaining('"question":"Какую почту нужно изменить?"'),
-    );
-    await module.close();
-  });
-
-  it('does not ask again after the customer selects delivery or gift email', async () => {
-    const llm = new FakeLlmProvider([]);
     const tools = {
       definitions: vi.fn().mockReturnValue([]),
       execute: vi.fn(),
@@ -324,7 +292,7 @@ describe('AssistantOrchestrator', () => {
       { profileId: 'U1', conversationId: 'CHAT-1' },
       [
         { role: 'USER', text: 'Поможешь поменять почту?' },
-        { role: 'ASSISTANT', text: 'Выберите подходящий вариант.' },
+        { role: 'ASSISTANT', text: 'Выберите назначение почты.' },
         {
           role: 'USER',
           text: 'Почту для доставки или подарка',
@@ -340,97 +308,23 @@ describe('AssistantOrchestrator', () => {
       ],
     );
 
-    expect(response.text).toContain('не о почте для входа');
-    expect(response.text).toContain('через менеджера');
-    expect(response.text).not.toContain('?');
+    const systemMessage = capturedMessages.find((message) => message.role === 'system');
+    const conversation = capturedMessages.map((message) => message.content).join('\n');
+    expect(systemMessage?.content).toContain('ОБЯЗАТЕЛЬНОЕ ПРАВИЛО ДЛЯ ВОПРОСОВ КЛИЕНТУ');
+    expect(systemMessage?.content).toContain('Решение зависит от смысла диалога, а не от знака вопроса');
+    expect(conversation).toContain('[delivery_or_gift_email] Почту для доставки или подарка');
+    expect(conversation).toContain('продолжай без повторного уточнения');
+    expect(response.text).toBe('Почта для доставки относится к данным заказа, а не к логину.');
     expect(tools.execute).not.toHaveBeenCalled();
     await module.close();
   });
 
-  it('starts the protected form when the customer selects login email', async () => {
-    const llm = new FakeLlmProvider([]);
+  it('does not inspect punctuation or rewrite a plain model response in the orchestrator', async () => {
+    const questionText = 'Какой из вариантов подходит вам?';
+    const llm = new FakeLlmProvider([{ content: questionText, toolCalls: [] }]);
     const tools = {
       definitions: vi.fn().mockReturnValue([]),
-      execute: vi.fn().mockResolvedValue({
-        data: {
-          requestId: '00000000-0000-4000-8000-000000000001',
-          status: 'STARTED',
-          url: '/account/email-change?req=00000000-0000-4000-8000-000000000001',
-        },
-      }),
-    };
-    const module = await Test.createTestingModule({
-      providers: [
-        AssistantOrchestrator,
-        { provide: LLM_PROVIDER, useValue: llm },
-        { provide: ToolRegistry, useValue: tools },
-        { provide: APP_ENV, useValue: { FIXED_NOW: '2026-12-16T12:00:00+03:00' } },
-      ],
-    }).compile();
-
-    const response = await module.get(AssistantOrchestrator).respond(
-      { profileId: 'U1', conversationId: 'CHAT-1' },
-      [{
-        role: 'USER',
-        text: 'Почту для входа в личный кабинет',
-        questionnaireAnswer: {
-          questionnaireId: 'email-question',
-          question: 'Какую почту нужно изменить?',
-          selections: [{
-            id: 'login_email',
-            label: 'Почту для входа в личный кабинет',
-          }],
-        },
-      }],
-    );
-
-    expect(tools.execute).toHaveBeenCalledWith(
-      { profileId: 'U1', conversationId: 'CHAT-1' },
-      'start_login_email_change',
-      '{}',
-    );
-    expect(response.actionLink).toEqual({
-      label: 'Открыть защищённую форму смены почты',
-      url: '/account/email-change?req=00000000-0000-4000-8000-000000000001',
-    });
-    expect(response.text).not.toContain('?');
-    await module.close();
-  });
-
-  it('repairs a plain-text clarification by requiring the questionnaire tool', async () => {
-    const llm = new FakeLlmProvider([
-      { content: 'Какой именно заказ нужно проверить?', toolCalls: [] },
-      {
-        content: null,
-        toolCalls: [{
-          id: 'forced-questionnaire',
-          name: 'questionnaire',
-          arguments: JSON.stringify({
-            question: 'Какой заказ нужно проверить?',
-            selectionMode: 'single',
-            options: [
-              { id: 'status', label: 'Статус заказа', description: 'Проверить состояние заказа и его этап.' },
-              { id: 'payment', label: 'Оплата заказа', description: 'Проверить, поступила ли оплата заказа.' },
-            ],
-          }),
-        }],
-      },
-      { content: 'Выберите подходящий вариант на карточке.' },
-    ]);
-    const questionnaire = {
-      id: 'question-repaired',
-      question: 'Какой заказ нужно проверить?',
-      selectionMode: 'single' as const,
-      options: [
-        { id: 'status', label: 'Статус заказа', description: 'Проверить состояние заказа и его этап.' },
-        { id: 'payment', label: 'Оплата заказа', description: 'Проверить, поступила ли оплата заказа.' },
-      ],
-    };
-    const tools = {
-      definitions: vi.fn().mockReturnValue([]),
-      execute: vi.fn().mockResolvedValue({
-        data: { status: 'ready', questionnaire },
-      }),
+      execute: vi.fn(),
     };
     const module = await Test.createTestingModule({
       providers: [
@@ -446,95 +340,9 @@ describe('AssistantOrchestrator', () => {
       [{ role: 'USER', text: 'Нужна помощь с заказом.' }],
     );
 
-    expect(response.questionnaire).toEqual(questionnaire);
-    expect(response.text).not.toContain('?');
-    expect(tools.execute).toHaveBeenCalledWith(
-      { profileId: 'U1', conversationId: 'CHAT-1' },
-      'questionnaire',
-      expect.any(String),
-    );
-    await module.close();
-  });
-
-
-  it('forces another questionnaire when the model asks a new question after showing a card', async () => {
-    const llm = new FakeLlmProvider([
-      {
-        content: null,
-        toolCalls: [{
-          id: 'first-questionnaire',
-          name: 'questionnaire',
-          arguments: JSON.stringify({
-            question: 'Что вас интересует?',
-            selectionMode: 'single',
-            options: [
-              { id: 'order', label: 'Заказ', description: 'Разобраться с текущим заказом.' },
-              { id: 'account', label: 'Аккаунт', description: 'Получить помощь с личным кабинетом.' },
-            ],
-          }),
-        }],
-      },
-      { content: 'Нужно ли подключить менеджера?', toolCalls: [] },
-      {
-        content: null,
-        toolCalls: [{
-          id: 'second-questionnaire',
-          name: 'questionnaire',
-          arguments: JSON.stringify({
-            question: 'Как продолжить?',
-            selectionMode: 'single',
-            options: [
-              { id: 'assistant', label: 'Продолжить с ассистентом', description: 'Остаться в текущем диалоге.' },
-              { id: 'manager', label: 'Подключить менеджера', description: 'Передать вопрос сотруднику поддержки.' },
-            ],
-          }),
-        }],
-      },
-      { content: 'Выберите один из вариантов на карточке.' },
-    ]);
-    const questionnaires = [
-      {
-        id: 'first',
-        question: 'Что вас интересует?',
-        selectionMode: 'single' as const,
-        options: [
-          { id: 'order', label: 'Заказ', description: 'Разобраться с текущим заказом.' },
-          { id: 'account', label: 'Аккаунт', description: 'Получить помощь с личным кабинетом.' },
-        ],
-      },
-      {
-        id: 'second',
-        question: 'Как продолжить?',
-        selectionMode: 'single' as const,
-        options: [
-          { id: 'assistant', label: 'Продолжить с ассистентом', description: 'Остаться в текущем диалоге.' },
-          { id: 'manager', label: 'Подключить менеджера', description: 'Передать вопрос сотруднику поддержки.' },
-        ],
-      },
-    ];
-    const tools = {
-      definitions: vi.fn().mockReturnValue([]),
-      execute: vi.fn()
-        .mockResolvedValueOnce({ data: { status: 'ready', questionnaire: questionnaires[0] } })
-        .mockResolvedValueOnce({ data: { status: 'ready', questionnaire: questionnaires[1] } }),
-    };
-    const module = await Test.createTestingModule({
-      providers: [
-        AssistantOrchestrator,
-        { provide: LLM_PROVIDER, useValue: llm },
-        { provide: ToolRegistry, useValue: tools },
-        { provide: APP_ENV, useValue: { FIXED_NOW: '2026-12-16T12:00:00+03:00' } },
-      ],
-    }).compile();
-
-    const response = await module.get(AssistantOrchestrator).respond(
-      { profileId: 'U1', conversationId: 'CHAT-1' },
-      [{ role: 'USER', text: 'Хочу получить консультацию.' }],
-    );
-
-    expect(response.text).not.toContain('?');
-    expect(response.questionnaire).toEqual(questionnaires[1]);
-    expect(tools.execute).toHaveBeenCalledTimes(2);
+    expect(response.text).toBe(questionText);
+    expect(response.questionnaire).toBeUndefined();
+    expect(tools.execute).not.toHaveBeenCalled();
     await module.close();
   });
 
