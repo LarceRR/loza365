@@ -23,7 +23,7 @@ describe('AssistantTaskRepository.claimNextAssistantTask', () => {
     const [query, token] = prisma.$queryRawUnsafe.mock.calls[0];
     expect(query).toContain('FOR UPDATE OF task SKIP LOCKED');
     expect(query).toContain('ORDER BY source_message."sequence" ASC');
-    expect(query).toContain('task."lock_token" = $1::uuid');
+    expect(query).toContain('"lock_token" = $1::uuid');
     expect(token).toMatch(/^[0-9a-f-]{36}$/i);
   });
 
