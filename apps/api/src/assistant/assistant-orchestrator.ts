@@ -242,7 +242,7 @@ function formatQuestionnaireAnswer(answer: AssistantQuestionnaireAnswer): string
 function containsUnstructuredQuestion(text: string): boolean {
   return (
     text.includes('?') ||
-    /\b(?:уточн\w*|подскаж\w*|напиш\w*|скаж\w*|укаж\w*|выбер\w*\s+вариант|какую именно|какой именно|какая именно|что именно)\b/iu.test(text)
+    /(?:уточните|уточни|уточнить|подскажите|подскажи|напишите|напиши|скажите|скажи|укажите|укажи|выберите|выбери|какую именно|какой именно|какая именно|что именно)/iu.test(text)
   );
 }
 
