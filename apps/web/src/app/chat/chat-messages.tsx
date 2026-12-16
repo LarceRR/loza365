@@ -1,9 +1,9 @@
 "use client";
 
-import { Fragment } from "react";
-import type { ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 import { ArrowRight, CheckCheck } from "lucide-react";
 import type { Conversation, Questionnaire, TaskStatus } from "./chat.types";
+import { renderMessageText } from "../../components/message-text";
 import styles from "./page.module.css";
 
 const activeTaskStatuses = new Set<TaskStatus>(["QUEUED", "PROCESSING", "RETRYING"]);
@@ -14,57 +14,6 @@ const welcomeActions = [
   { id: "certificate", label: "Сертификат", description: "Посмотреть сведения о вашем сертификате." },
   { id: "manager", label: "Связаться с менеджером", description: "Передать вопрос сотруднику службы поддержки." },
 ] as const;
-
-function renderInlineMarkdown(value: string): ReactNode {
-  const pattern = /(\*\*[^*\n]+?\*\*|__[^_\n]+?__|`[^`\n]+`|\*[^*\n]+?\*|_[^_\n]+?_)/g;
-  const nodes: ReactNode[] = [];
-  let cursor = 0;
-  let index = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = pattern.exec(value)) !== null) {
-    if (match.index > cursor) nodes.push(value.slice(cursor, match.index));
-    const token = match[0];
-    const key = `inline-${index++}`;
-
-    if (token.startsWith("**") || token.startsWith("__")) {
-      nodes.push(<strong key={key}>{token.slice(2, -2)}</strong>);
-    } else if (token.startsWith("`")) {
-      nodes.push(<code key={key} className={styles.inlineCode}>{token.slice(1, -1)}</code>);
-    } else {
-      nodes.push(<em key={key}>{token.slice(1, -1)}</em>);
-    }
-    cursor = match.index + token.length;
-  }
-
-  if (cursor < value.length) nodes.push(value.slice(cursor));
-  return <>{nodes}</>;
-}
-
-function renderMessageText(value: string): ReactNode {
-  return value.split("\n").map((line, index) => (
-    <Fragment key={index}>
-      {index > 0 && <br />}
-      {renderInlineMarkdown(line)}
-    </Fragment>
-  ));
-}
-
-function isSameDay(left: string, right: string) {
-  const a = new Date(left);
-  const b = new Date(right);
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
-function formatDayLabel(value: string) {
-  const date = new Date(value);
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (isSameDay(value, today.toISOString())) return "Сегодня";
-  if (isSameDay(value, yesterday.toISOString())) return "Вчера";
-  return date.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: date.getFullYear() === today.getFullYear() ? undefined : "numeric" });
-}
 
 type Props = {
   conversation: Conversation | null;
@@ -114,7 +63,7 @@ export function ChatMessages({
 
                 {isSystemNotice ? (
                   <div className={styles.dayDivider} role="note">
-                    <span>{renderMessageText(message.text)}</span>
+                    <span>{renderMessageText(message.text, styles.inlineCode)}</span>
                   </div>
                 ) : (
               <article
@@ -131,7 +80,7 @@ export function ChatMessages({
                     <span className={styles.role}>{message.role === "MANAGER" ? "Менеджер" : "Ассистент"}</span>
                   </div>
                 )}
-                <p className={styles.text}>{renderMessageText(message.text)}</p>
+                <p className={styles.text}>{renderMessageText(message.text, styles.inlineCode)}</p>
                 <div className={styles.messageFooter}>
                   <time className={styles.messageTime} dateTime={message.sentAt}>
                     {new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
