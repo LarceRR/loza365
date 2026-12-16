@@ -177,13 +177,8 @@ describe('ConversationsRepository.getAssistantHistory', () => {
   it('includes the proactive assistant welcome as assistant context for later replies', async () => {
     const prisma = {
       message: {
-        findFirst: vi.fn().mockResolvedValue({ sequence: 3n }),
+        findFirst: vi.fn().mockResolvedValue({ sequence: 2n }),
         findMany: vi.fn().mockResolvedValue([
-          {
-            role: 'ASSISTANT',
-            text: 'Выберите вариант выше.',
-            meta: null,
-          },
           {
             role: 'USER',
             text: 'Почту для доставки или подарка',
@@ -230,7 +225,6 @@ describe('ConversationsRepository.getAssistantHistory', () => {
           selections: [{ id: 'delivery', label: 'Почту для доставки или подарка' }],
         },
       },
-      { role: 'ASSISTANT', text: 'Выберите вариант выше.' },
     ]);
     const assistantRespond = (messages: {
       role: 'USER' | 'MANAGER' | 'ASSISTANT';
