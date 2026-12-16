@@ -115,6 +115,7 @@ export class ConversationsRepository {
     senderId: string;
     text: string;
     clientMessageId: string;
+    requestId?: string;
   }) {
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -173,6 +174,7 @@ export class ConversationsRepository {
               data: {
                 conversationId: input.conversationId,
                 messageId: message.id,
+                ...(input.requestId ? { requestId: input.requestId } : {}),
               },
               select: taskStatusSelect,
             })
