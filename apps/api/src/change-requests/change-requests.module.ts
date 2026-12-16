@@ -8,6 +8,7 @@ import { ProfilesModule } from '../profiles/profiles.module.js';
 import { ChangeRequestsController } from './change-requests.controller.js';
 import { ChangeRequestsRepository } from './change-requests.repository.js';
 import { ChangeRequestsService } from './change-requests.service.js';
+import { ChangeProposalService } from './change-proposal.service.js';
 
 @Module({
   imports: [
@@ -19,7 +20,7 @@ import { ChangeRequestsService } from './change-requests.service.js';
     ProfilesModule,
   ],
   controllers: [ChangeRequestsController],
-  providers: [ChangeRequestsRepository, ChangeRequestsService],
+  providers: [ChangeRequestsRepository, ChangeProposalService, ChangeRequestsService],
   exports: [ChangeRequestsService],
 })
 export class ChangeRequestsModule {}
