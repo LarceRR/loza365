@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1060" viewBox="0 0 1440 1060" role="img" aria-labelledby="title desc">
+  <title id="title">Архитектура Loza365</title>
+  <desc id="desc">Схема клиентского и менеджерского интерфейсов Next.js, NestJS API, модулей диалогов и ассистента, доменных сервисов, OpenRouter и PostgreSQL.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#526477"/>
+    </marker>
+    <marker id="arrowSoft" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8a98a8"/>
+    </marker>
+    <style>
+      text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #17212b; }
+      .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 1.7px; fill: #526477; }
+      .heading { font-size: 23px; font-weight: 700; }
+      .subheading { font-size: 16px; font-weight: 650; }
+      .body { font-size: 15px; fill: #344556; }
+      .small { font-size: 13px; fill: #526477; }
+      .panel { fill: #ffffff; stroke: #cbd5df; stroke-width: 1.5; }
+      .panelDark { fill: #edf2f6; stroke: #aab8c6; stroke-width: 1.5; }
+      .pill { fill: #f3f6f8; stroke: #d7dfe7; stroke-width: 1; }
+      .line { fill: none; stroke: #526477; stroke-width: 2.2; marker-end: url(#arrow); }
+      .lineSoft { fill: none; stroke: #8a98a8; stroke-width: 1.8; marker-end: url(#arrowSoft); }
+      .lineDash { fill: none; stroke: #8a98a8; stroke-width: 2; stroke-dasharray: 8 7; marker-end: url(#arrowSoft); }
+      .labelBg { fill: #f7f9fb; stroke: #d7dfe7; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <rect width="1440" height="1060" fill="#f5f7f9"/>
+  <text x="44" y="46" class="eyebrow">LOZA365 / SYSTEM OVERVIEW</text>
+  <text x="44" y="82" class="heading" style="font-size:30px">Компонентная архитектура</text>
+  <text x="44" y="108" class="small">Текущий демо-контур · Next.js 16 · NestJS 12 · PostgreSQL · снимок исходников main</text>
+
+  <!-- Connections behind the nodes -->
+  <path class="line" d="M330 220 H386"/>
+  <path class="lineSoft" d="M713 306 V340 H235 V378"/>
+  <path class="lineSoft" d="M713 340 H675 V378"/>
+  <path class="lineSoft" d="M713 340 H1150 V378"/>
+  <path class="line" d="M440 510 H470"/>
+  <path class="line" d="M880 510 H910"/>
+  <path class="lineDash" d="M865 395 H1035 V230 H1090"/>
+  <path class="lineSoft" d="M240 642 V714 H510 V760"/>
+  <path class="lineSoft" d="M675 642 V760"/>
+  <path class="lineSoft" d="M1150 642 V714 H970 V760"/>
+  <path class="lineSoft" d="M245 837 H265"/>
+  <path class="lineSoft" d="M1165 837 H1185"/>
+
+  <!-- Web -->
+  <rect x="40" y="140" width="290" height="166" rx="14" class="panel"/>
+  <text x="62" y="174" class="eyebrow">ПОЛЬЗОВАТЕЛИ</text>
+  <text x="62" y="207" class="heading">Web · Next.js</text>
+  <text x="62" y="236" class="body">Клиент: /chat</text>
+  <text x="62" y="260" class="body">Менеджер: /manager</text>
+  <text x="62" y="284" class="small">/login · email-change · dev mailbox</text>
+
+  <!-- API boundary -->
+  <rect x="386" y="140" width="654" height="166" rx="14" class="panelDark"/>
+  <text x="410" y="174" class="eyebrow">HTTP / SOCKET.IO BOUNDARY</text>
+  <text x="410" y="207" class="heading">NestJS API · AppModule</text>
+  <rect x="410" y="226" width="185" height="54" rx="8" class="pill"/>
+  <text x="426" y="248" class="subheading">SessionGuard</text>
+  <text x="426" y="268" class="small">Роль и сессия</text>
+  <rect x="607" y="226" width="185" height="54" rx="8" class="pill"/>
+  <text x="623" y="248" class="subheading">Zod validation</text>
+  <text x="623" y="268" class="small">Проверка входных данных</text>
+  <rect x="804" y="226" width="210" height="54" rx="8" class="pill"/>
+  <text x="820" y="248" class="subheading">Pino + requestId</text>
+  <text x="820" y="268" class="small">Логи и корреляция</text>
+  <text x="410" y="296" class="small">main.ts · CORS · конфигурация окружения</text>
+
+  <!-- LLM provider -->
+  <rect x="1090" y="158" width="310" height="136" rx="14" class="panel"/>
+  <text x="1114" y="190" class="eyebrow">ВНЕШНИЙ ПРОВАЙДЕР</text>
+  <text x="1114" y="224" class="heading">OpenRouter</text>
+  <text x="1114" y="251" class="body">LLM_PROVIDER → OpenRouterProvider</text>
+  <text x="1114" y="275" class="small">Вне production, при наличии API key</text>
+
+  <!-- Conversations -->
+  <rect x="40" y="378" width="400" height="264" rx="14" class="panel"/>
+  <text x="64" y="412" class="eyebrow">ДИАЛОГ И ФОНОВЫЕ ЗАДАЧИ</text>
+  <text x="64" y="445" class="heading">ConversationsModule</text>
+  <text x="64" y="477" class="body">ConversationsController / Service</text>
+  <text x="64" y="502" class="body">ConversationsRepository</text>
+  <text x="64" y="527" class="body">AssistantTaskProcessor · опрос БД</text>
+  <text x="64" y="552" class="body">ConversationsGateway · Socket.IO /chat</text>
+  <rect x="64" y="574" width="350" height="44" rx="8" class="pill"/>
+  <text x="80" y="601" class="small">Сообщения и задачи сохраняются в PostgreSQL</text>
+
+  <!-- Assistant -->
+  <rect x="470" y="378" width="410" height="264" rx="14" class="panel"/>
+  <text x="494" y="412" class="eyebrow">ЯЗЫКОВАЯ МОДЕЛЬ И ИНСТРУМЕНТЫ</text>
+  <text x="494" y="445" class="heading">AssistantModule</text>
+  <rect x="494" y="466" width="362" height="48" rx="8" class="pill"/>
+  <text x="512" y="496" class="subheading">AssistantOrchestrator</text>
+  <rect x="494" y="524" width="172" height="48" rx="8" class="pill"/>
+  <text x="508" y="554" class="subheading">ToolRegistry</text>
+  <rect x="682" y="524" width="174" height="48" rx="8" class="pill"/>
+  <text x="696" y="554" class="subheading">AssistantTools</text>
+  <text x="494" y="604" class="small">Zod-схемы · ограниченный контекст · аудит</text>
+
+  <!-- Domain services -->
+  <rect x="910" y="378" width="490" height="264" rx="14" class="panel"/>
+  <text x="934" y="412" class="eyebrow">ДОМЕННЫЕ МОДУЛИ</text>
+  <text x="934" y="445" class="heading">Сервисы предметной области</text>
+  <rect x="934" y="466" width="204" height="48" rx="8" class="pill"/>
+  <text x="950" y="495" class="subheading">PolicyService</text>
+  <rect x="1150" y="466" width="226" height="48" rx="8" class="pill"/>
+  <text x="1166" y="495" class="subheading">Profiles · Orders</text>
+  <rect x="934" y="524" width="204" height="48" rx="8" class="pill"/>
+  <text x="950" y="553" class="subheading">Certificates</text>
+  <rect x="1150" y="524" width="226" height="48" rx="8" class="pill"/>
+  <text x="1166" y="553" class="subheading">Knowledge · Photos</text>
+  <text x="934" y="601" class="small">ChangeRequests · Jobs · Handoff · EmailChange · Audit</text>
+
+  <!-- Data seed -->
+  <rect x="40" y="760" width="205" height="158" rx="14" class="panel"/>
+  <text x="60" y="794" class="eyebrow">ТЕСТОВЫЙ СНИМОК</text>
+  <text x="60" y="827" class="subheading">demo.json</text>
+  <text x="60" y="855" class="body">Zod validation</text>
+  <text x="60" y="880" class="body">migrate + seed</text>
+  <text x="60" y="902" class="small">Только синтетические данные</text>
+
+  <!-- Database -->
+  <rect x="265" y="760" width="900" height="158" rx="14" class="panelDark"/>
+  <text x="290" y="797" class="eyebrow">ИСТОЧНИК СОХРАНЁННОГО СОСТОЯНИЯ</text>
+  <text x="290" y="832" class="heading">PostgreSQL · Prisma</text>
+  <text x="290" y="862" class="body">profiles · orders · certificates · ownerships · photos · deliveries</text>
+  <text x="290" y="888" class="body">conversations · messages · assistant_tasks · tickets · pending_actions · jobs · audit_logs</text>
+  <text x="290" y="910" class="small">Миграции: apps/api/prisma/migrations · репозитории используют Prisma Client</text>
+
+  <!-- Dev-only mailbox -->
+  <rect x="1185" y="760" width="215" height="158" rx="14" class="panel"/>
+  <text x="1205" y="794" class="eyebrow">ТОЛЬКО DEV</text>
+  <text x="1205" y="827" class="subheading">devMail</text>
+  <text x="1205" y="855" class="body">Письмо в БД</text>
+  <text x="1205" y="880" class="body">/dev/mailbox</text>
+  <text x="1205" y="902" class="small">SMTP не подключён</text>
+
+  <!-- Legend / caveats -->
+  <rect x="40" y="954" width="1360" height="70" rx="12" fill="#edf2f6" stroke="#cbd5df"/>
+  <path d="M68 982 H142" class="line"/>
+  <text x="158" y="987" class="small">Внутренний вызов или поток данных</text>
+  <path d="M480 982 H554" class="lineDash"/>
+  <text x="570" y="987" class="small">Внешний провайдер</text>
+  <text x="810" y="987" class="small">Важно: фото, Telegram, SMTP и генерация PDF не являются подключёнными внешними интеграциями.</text>
+  <text x="68" y="1010" class="small">Схема отражает зарегистрированные модули и фактические границы текущего демо, а не целевую production-инфраструктуру.</text>
+</svg>
