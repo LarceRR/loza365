@@ -25,6 +25,11 @@ type Questionnaire = {
   options: { id: string; label: string; description?: string }[];
   submitLabel?: string;
 };
+type QuestionnaireAnswer = {
+  questionnaireId: string;
+  question: string;
+  selections: { id: string; label: string }[];
+};
 type ConfirmationCard = {
   actionId: string;
   status: "PENDING" | "CONFIRMED" | "CANCELLED" | "EXPIRED" | "FAILED";
@@ -469,7 +474,11 @@ export default function ChatPage() {
     }
   }
 
-  async function sendText(rawText: string, clearComposer: boolean) {
+  async function sendText(
+    rawText: string,
+    clearComposer: boolean,
+    questionnaireAnswer?: QuestionnaireAnswer,
+  ) {
     const text = rawText.trim();
     if (!text || sending) return;
 
@@ -486,7 +495,11 @@ export default function ChatPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ text, clientMessageId: requestId }),
+        body: JSON.stringify({
+          text,
+          clientMessageId: requestId,
+          ...(questionnaireAnswer ? { questionnaireAnswer } : {}),
+        }),
       });
       if (response.status === 401) {
         clearSessionView();
@@ -541,7 +554,13 @@ export default function ChatPage() {
     if (sending) return;
     if (questionnaire.selectionMode === "single") {
       const option = questionnaire.options.find((item) => item.id === optionId);
-      if (option) void sendText(option.label, false);
+      if (option) {
+        void sendText(option.label, false, {
+          questionnaireId: questionnaire.id,
+          question: questionnaire.question,
+          selections: [{ id: option.id, label: option.label }],
+        });
+      }
       return;
     }
     setQuestionnaireSelections((current) => {
@@ -557,11 +576,17 @@ export default function ChatPage() {
 
   function submitQuestionnaire(questionnaire: Questionnaire) {
     const selected = new Set(questionnaireSelections[questionnaire.id] ?? []);
-    const answer = questionnaire.options
+    const selections = questionnaire.options
       .filter((option) => selected.has(option.id))
-      .map((option) => option.label)
-      .join("; ");
-    if (answer) void sendText(answer, false);
+      .map((option) => ({ id: option.id, label: option.label }));
+    const answer = selections.map((option) => option.label).join("; ");
+    if (answer) {
+      void sendText(answer, false, {
+        questionnaireId: questionnaire.id,
+        question: questionnaire.question,
+        selections,
+      });
+    }
   }
 
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
