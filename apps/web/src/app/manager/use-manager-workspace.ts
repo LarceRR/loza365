@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import type {
-  ManagerTicketDetail,
+  TicketDetail,
   QueueTicket,
   SessionUser,
 } from "./manager.types";
