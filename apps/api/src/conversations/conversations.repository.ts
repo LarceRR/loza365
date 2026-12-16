@@ -1,5 +1,4 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
 import type {
   AssistantQuestionnaire,
   AssistantQuestionnaireAnswer,
@@ -7,6 +6,7 @@ import type {
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { serializeMessage } from '../common/message.serializer.js';
+import { toPrismaJson } from '../common/prisma-json.js';
 import { isUniqueConstraintError } from '../prisma/prisma-errors.js';
 import { assistantTaskStatusSelect } from './assistant-task.types.js';
 
@@ -292,13 +292,6 @@ export class ConversationsRepository {
 
 }
 
-
-function toPrismaJson(value: object): Prisma.InputJsonValue {
-  // Prisma's recursive JSON input type requires a string index signature,
-  // which application interfaces such as AssistantQuestionnaire do not have.
-  // Round-tripping through JSON validates and normalizes the persisted value.
-  return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
-}
 
 function readQuestionnaireAnswer(value: unknown): AssistantQuestionnaireAnswer | undefined {
   if (!isRecord(value) || !isRecord(value.questionnaireAnswer)) return undefined;
