@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import type { ReactNode } from "react";
 import styles from "./page.module.css";
 
-function renderInlineMarkdown(value: string): ReactNode {
+export function renderInlineMarkdown(value: string): ReactNode {
   const pattern = /(\*\*[^*\n]+?\*\*|__[^_\n]+?__|`[^`\n]+`|\*[^*\n]+?\*|_[^_\n]+?_)/g;
   const nodes: ReactNode[] = [];
   let cursor = 0;
@@ -28,7 +28,7 @@ function renderInlineMarkdown(value: string): ReactNode {
   return <>{nodes}</>;
 }
 
-function renderMessageText(value: string): ReactNode {
+export function renderMessageText(value: string): ReactNode {
   return value.split("\n").map((line, index) => (
     <Fragment key={index}>
       {index > 0 && <br />}
@@ -37,13 +37,13 @@ function renderMessageText(value: string): ReactNode {
   ));
 }
 
-function isSameDay(left: string, right: string) {
+export function isSameDay(left: string, right: string) {
   const a = new Date(left);
   const b = new Date(right);
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-function formatDayLabel(value: string) {
+export function formatDayLabel(value: string) {
   const date = new Date(value);
   const today = new Date();
   const yesterday = new Date();
@@ -53,11 +53,11 @@ function formatDayLabel(value: string) {
   return date.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: date.getFullYear() === today.getFullYear() ? undefined : "numeric" });
 }
 
-function formatClockTime(value: string) {
+export function formatClockTime(value: string) {
   return new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 
-function formatRelative(value: string) {
+export function formatRelative(value: string) {
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60_000));
   if (minutes < 1) return "только что";
   if (minutes < 60) return `${minutes} мин назад`;
@@ -69,7 +69,7 @@ function formatRelative(value: string) {
   return formatDayLabel(value);
 }
 
-function formatTicketTitle(summary: string) {
+export function formatTicketTitle(summary: string) {
   const normalized = summary.toLocaleLowerCase("ru-RU");
   return normalized.includes("попросил связать его с менеджером")
     || normalized.includes("запрос клиента на разговор с менеджером")
@@ -77,7 +77,7 @@ function formatTicketTitle(summary: string) {
     : summary;
 }
 
-function isUsefulText(value: string) {
+export function isUsefulText(value: string) {
   const normalized = value.trim().toLocaleLowerCase("ru-RU");
   return normalized.length > 0 && ![
     "уточнить вопрос клиента и помочь в этом диалоге.",
@@ -89,12 +89,12 @@ function isUsefulText(value: string) {
   ].includes(normalized);
 }
 
-function hasUsefulSummary(facts: unknown, openQuestion: string) {
+export function hasUsefulSummary(facts: unknown, openQuestion: string) {
   return toFacts(facts).some(isUsefulText) || isUsefulText(openQuestion);
 }
 
 
-function toFacts(value: unknown): string[] {
+export function toFacts(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter((item): item is string => typeof item === "string");
   if (typeof value === "string") return [value];
   return [];
