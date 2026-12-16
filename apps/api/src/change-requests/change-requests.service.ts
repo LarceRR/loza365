@@ -34,18 +34,6 @@ type ConfirmOutcome =
 @Injectable()
 export class ChangeRequestsService {
   constructor(
-    private readonly repository: ChangeRequestsRepository,
-    private readonly profiles: ProfilesService,
-    private readonly certificates: CertificatesService,
-    private readonly policy: PolicyService,
-    private readonly jobs: JobsService,
-    private readonly audit: AuditService,
-    @Inject(APP_ENV) private readonly environment: AppEnvironment,
-  ) {}
-
-@Injectable()
-export class ChangeRequestsService {
-  constructor(
     private readonly proposals: ChangeProposalService,
     private readonly repository: ChangeRequestsRepository,
     private readonly policy: PolicyService,
