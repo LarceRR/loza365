@@ -16,6 +16,22 @@ const welcomeActions = [
   { id: "manager", label: "Связаться с менеджером", description: "Передать вопрос сотруднику службы поддержки." },
 ] as const;
 
+function isSameDay(left: string, right: string) {
+  const a = new Date(left);
+  const b = new Date(right);
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+function formatDayLabel(value: string) {
+  const date = new Date(value);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (isSameDay(value, today.toISOString())) return "Сегодня";
+  if (isSameDay(value, yesterday.toISOString())) return "Вчера";
+  return date.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: date.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+}
+
 type Props = {
   conversation: Conversation | null;
   loading: boolean;
