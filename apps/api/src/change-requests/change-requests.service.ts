@@ -14,7 +14,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import { PolicyService } from '../policy/policy.service.js';
 import { ChangeRequestsRepository } from './change-requests.repository.js';
-import { ChangeProposalService } from './change-proposal.service.js';
+import { ChangeProposalService, normalizePersonName } from './change-proposal.service.js';
 
 export { normalizePersonName } from './change-proposal.service.js';
 
