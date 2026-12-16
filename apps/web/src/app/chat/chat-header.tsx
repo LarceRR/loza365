@@ -48,7 +48,7 @@ export function ChatHeader({
               <button
                 type="button"
                 className={styles.managerButton}
-                onClick={() => void requestManager()}
+                onClick={() => void onRequestManager()}
                 disabled={requestingManager || loading || sending}
               >
                 <Headset size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -60,7 +60,7 @@ export function ChatHeader({
             {currentUser && (
               <AccountControl
                 fullName={currentUser.fullName}
-                onSignOut={() => void signOut()}
+                onSignOut={() => void onSignOut()}
                 signingOut={signingOut}
               />
             )}
