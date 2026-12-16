@@ -518,6 +518,7 @@ export function useChatWorkspace() {
     handleChangeAction,
     signOut,
     requestManager,
+    sendText,
     sendMessage,
     handleQuestionnaireOption,
     submitQuestionnaire,
