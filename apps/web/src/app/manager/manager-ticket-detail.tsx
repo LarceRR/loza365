@@ -4,9 +4,10 @@ import { Fragment } from "react";
 import type { FormEvent, KeyboardEvent, RefObject } from "react";
 import { CheckCheck, CheckCircle2, Hand, MessageCircle, Send, UserRound } from "lucide-react";
 import type { TicketDetail } from "./manager.types";
+import { renderMessageText } from "../../components/message-text";
 import {
   formatClockTime, formatDayLabel, formatTicketTitle, hasUsefulSummary, isSameDay, isUsefulText,
-  renderMessageText, toFacts,
+  toFacts,
 } from "./manager-presentation";
 import styles from "./page.module.css";
 
@@ -92,7 +93,7 @@ export function ManagerTicketDetail({
 
                     {isSystemNotice ? (
                       <div className={styles.systemNotice} role="note">
-                        {renderMessageText(message.text)}
+                        {renderMessageText(message.text, styles.inlineCode)}
                       </div>
                     ) : (
                       <article
@@ -109,7 +110,7 @@ export function ManagerTicketDetail({
                             <strong>{message.role === "MANAGER" ? message.sender?.fullName ?? "Менеджер" : "Ассистент"}</strong>
                           </div>
                         )}
-                        <p>{renderMessageText(message.text)}</p>
+                        <p>{renderMessageText(message.text, styles.inlineCode)}</p>
                         <div className={styles.messageFooter}>
                           <time className={styles.messageTime} dateTime={message.sentAt}>
                             {formatClockTime(message.sentAt)}
