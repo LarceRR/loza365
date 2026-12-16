@@ -1,6 +1,14 @@
 # Loza365
 
-Loza365 is a TypeScript monorepo with a Next.js web app and a NestJS API.
+Loza365 is a TypeScript monorepo with a Next.js web app and a NestJS API. It is a synthetic support-agent demo, not a production customer-support deployment.
+
+## Project documentation
+
+- [Component architecture](docs/architecture.svg)
+- [Architecture decisions and trade-offs](docs/DECISIONS.md)
+- [Current capabilities and limitations](docs/LIMITATIONS.md)
+- [Demo and acceptance scenarios](docs/DEMO.md)
+- [Day 7 delivery status](docs/DAY-7-STATUS.md)
 
 ## Requirements
 
@@ -12,57 +20,50 @@ Loza365 is a TypeScript monorepo with a Next.js web app and a NestJS API.
 
 Install dependencies and configure the local environment:
 
-```powershell
+~~~powershell
 pnpm install
 Copy-Item .env.example .env
 pnpm db:up
 pnpm db:reset
-```
+~~~
 
-`db:reset` applies the flat, numbered SQL migrations in
-`apps/api/prisma/migrations/` and imports the unchanged synthetic fixture from
-`apps/api/demo.json`. The importer validates its Zod schema, references,
-uniqueness, and current ownership intervals before writing the data. Demo users
-share the password in `DEMO_PASSWORD`; it is stored as a scrypt hash. By
-default, `FIXED_NOW` is the fixture timestamp, `2026-12-14T12:00:00+03:00`.
-Migration `0005` archives legacy v1 tables as `legacy_v1_*` instead of dropping
-them. Both `db:reset` and `db:seed` are restricted to loopback databases.
+The reset command is destructive: it recreates the local public schema, applies the numbered SQL migrations and imports the synthetic fixture from apps/api/demo.json. It refuses to run in production and only accepts a loopback database host. Use it only with a disposable local database.
 
-The local PostgreSQL container listens on port `5433`; set `DATABASE_URL` in
-`.env` to override it. `db:reset` recreates the local `public` schema.
+The importer validates the fixture schema, references, unique identifiers and current ownership intervals before writing data. The current snapshot is dated 2026-12-14 12:00 Europe/Moscow. FIXED_NOW uses that timestamp by default so the demo is repeatable.
+
+DEMO_PASSWORD is used by the seed to create the demo profiles' password hash for the protected email-change flow. The profile selector itself uses fake login by profile ID and does not authenticate with that password. Fake login and test-profile listing are disabled in production.
+
+The local PostgreSQL container listens on port 5433. Set DATABASE_URL in .env to override it. Do not point db:reset at a database containing data you need to keep.
 
 Start both applications:
 
-```sh
+~~~sh
 pnpm dev
-```
+~~~
 
-The API is available at http://localhost:3001 and the web app at
-http://localhost:3000. Open the web app to choose a synthetic test profile and
-sign in. The API exposes `GET /auth/test-profiles`, `POST /auth/fake-login`,
-`GET /auth/me`, `POST /auth/logout`, and the authenticated customer chat at
-`GET /chat/conversation`, `GET /chat/messages`, and `POST /chat/messages`.
-Fake login is disabled in production.
-The customer chat uses the OpenRouter API in non-production environments. Set
-`OPENROUTER_API_KEY` in `.env`; `OPENROUTER_MODEL` defaults to
-`openai/gpt-4o-mini`. Do not send real customer data: OpenRouter is disabled in
-production until an approved provider is configured.
+The web app is available at http://localhost:3000 and the API at http://localhost:3001. The login page lists synthetic test profiles. The API exposes authenticated customer chat and manager ticket flows.
 
-After `pnpm db:reset`, run the standalone local API security checks with
-`pnpm security:check` while the API is running. The script only contacts
-loopback URLs, validates chat authentication, role, cursor isolation and input
-boundaries, and does not send a chat message to the model.
+The assistant uses OpenRouter outside production. Set OPENROUTER_API_KEY in .env; OPENROUTER_MODEL defaults to openai/gpt-4o-mini. The provider is disabled in production until an approved provider is configured. Do not send real customer data to the demo provider.
 
-## Build and tests
+## Verification
 
-```sh
-pnpm build:api
-pnpm build:web
-pnpm test
-pnpm test:e2e
+Run the checks relevant to the change:
+
+~~~sh
+pnpm typecheck
 pnpm lint:api
 pnpm lint:web
-```
+pnpm test
+pnpm test:e2e
+pnpm build:api
+pnpm build:web
+pnpm test:e2e:ui
+~~~
 
-App source lives in `apps/web` and `apps/api`; each app has its own
-TypeScript configuration and package scripts.
+Additional checks:
+
+- Start the local API, then run pnpm security:check. The script only contacts loopback addresses and cleans up the test sessions it creates.
+- Run pnpm test:llm only when an OpenRouter API key is configured and an external model call is acceptable. The evaluation uses synthetic prompts and writes its result under apps/api/reports/.
+- The GitHub Actions workflow runs database migration and seed, lint, typecheck, API unit and integration tests, API and web builds, and Playwright Chromium E2E on pull requests and pushes to main.
+
+Application source lives in apps/api and apps/web. Workspace commands are defined in the root package.json.
