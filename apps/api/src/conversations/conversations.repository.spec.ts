@@ -214,7 +214,7 @@ describe('ConversationsRepository.getAssistantHistory', () => {
     expect(history).toEqual([
       {
         role: 'ASSISTANT',
-        text: 'Уточните, какую почту нужно изменить.\\n[Карточка вариантов, показанная клиенту]\\nВопрос: Какую почту нужно изменить?\\nВарианты: Почту для входа; Почту для доставки или подарка',
+        text: 'Уточните, какую почту нужно изменить.\n[Карточка вариантов, показанная клиенту]\nВопрос: Какую почту нужно изменить?\nВарианты: Почту для входа; Почту для доставки или подарка',
       },
       {
         role: 'USER',
@@ -230,9 +230,9 @@ describe('ConversationsRepository.getAssistantHistory', () => {
       role: 'USER' | 'MANAGER' | 'ASSISTANT';
       text: string;
     }[]) => messages;
-    expect(assistantRespond(history)).toHaveLength(3);
+    expect(assistantRespond(history)).toHaveLength(2);
     expect(prisma.message.findMany).toHaveBeenCalledWith({
-      where: { conversationId: 'CHAT-1', sequence: { lte: 3n } },
+      where: { conversationId: 'CHAT-1', sequence: { lte: 2n } },
       orderBy: { sequence: 'desc' },
       take: 100,
       select: { role: true, text: true, meta: true },
