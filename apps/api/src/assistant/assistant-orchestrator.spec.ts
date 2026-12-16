@@ -313,7 +313,7 @@ describe('AssistantOrchestrator', () => {
     expect(systemMessage?.content).toContain('ОБЯЗАТЕЛЬНОЕ ПРАВИЛО ДЛЯ ВОПРОСОВ КЛИЕНТУ');
     expect(systemMessage?.content).toContain('Решение зависит от смысла диалога, а не от знака вопроса');
     expect(conversation).toContain('[delivery_or_gift_email] Почту для доставки или подарка');
-    expect(conversation).toContain('продолжай без повторного уточнения');
+    expect(conversation).toContain('продолжай сценарий без повторного уточнения');
     expect(response.text).toBe('Почта для доставки относится к данным заказа, а не к логину.');
     expect(tools.execute).not.toHaveBeenCalled();
     await module.close();
