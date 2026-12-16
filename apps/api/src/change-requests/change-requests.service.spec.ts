@@ -6,6 +6,7 @@ import { JobsService } from '../jobs/jobs.service.js';
 import { PolicyService } from '../policy/policy.service.js';
 import { ProfilesService } from '../profiles/profiles.service.js';
 import { ChangeRequestsRepository } from './change-requests.repository.js';
+import { ChangeProposalService } from './change-proposal.service.js';
 import { ChangeRequestsService, normalizePersonName } from './change-requests.service.js';
 
 describe('ChangeRequestsService', () => {
@@ -45,11 +46,19 @@ describe('ChangeRequestsService', () => {
     const certificates = { findForNameChange: vi.fn() };
     const jobs = { enqueueCertificatePdf: vi.fn(), markFailed: vi.fn() };
     const audit = { record: vi.fn() };
-    const service = new ChangeRequestsService(
+    const policy = new PolicyService();
+    const proposals = new ChangeProposalService(
       repository as unknown as ChangeRequestsRepository,
       profiles as unknown as ProfilesService,
       certificates as unknown as CertificatesService,
-      new PolicyService(),
+      policy,
+      audit as unknown as AuditService,
+      environment as never,
+    );
+    const service = new ChangeRequestsService(
+      proposals,
+      repository as unknown as ChangeRequestsRepository,
+      policy,
       jobs as unknown as JobsService,
       audit as unknown as AuditService,
       environment as never,
