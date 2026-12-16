@@ -57,6 +57,7 @@ export class AssistantOrchestrator {
     let confirmationCard: AssistantConfirmationCard | undefined;
     let questionnaire: AssistantQuestionnaire | undefined;
     let actionLink: { label: string; url: string } | undefined;
+    let handoffMessage: string | undefined;
 
     for (let iteration = 0; iteration < MAX_ITERATIONS; iteration += 1) {
       const response = await this.llm.chat({
@@ -86,8 +87,10 @@ export class AssistantOrchestrator {
         toolCalls,
       });
       for (const call of toolCalls) {
+        logToolCall(call.id, call.name, call.arguments);
         const proposalTool = call.name.startsWith('propose_');
         if (proposalTool && confirmationCard) {
+          logToolResult(call.id, call.name, { error: 'ONLY_ONE_CHANGE_PER_TURN' });
           messages.push({
             role: 'tool',
             toolCallId: call.id,
@@ -100,6 +103,7 @@ export class AssistantOrchestrator {
           call.name,
           call.arguments,
         );
+        logToolResult(call.id, call.name, result.data);
         if (proposalTool) {
           confirmationCard = readConfirmationCard(result.data) ?? confirmationCard;
         }
@@ -108,6 +112,11 @@ export class AssistantOrchestrator {
         }
         if (call.name === 'questionnaire') {
           questionnaire = readQuestionnaire(result.data) ?? questionnaire;
+        }
+        if (call.name === 'create_handoff' && isRecord(result.data)) {
+          handoffMessage = result.data.created === true
+            ? `Обращение передано менеджеру${typeof result.data.ticketNumber === 'number' ? ` №${result.data.ticketNumber}` : ''}.`
+            : 'Не удалось передать обращение менеджеру сейчас.';
         }
         for (const source of result.sources?.slice(0, 20) ?? []) {
           if (sources.size >= 20) break;
@@ -118,6 +127,36 @@ export class AssistantOrchestrator {
           toolCallId: call.id,
           content: JSON.stringify(result.data),
         });
+      }
+
+      // The card is already a complete user-facing result. Avoid another provider
+      // round trip that could time out after the questionnaire was successfully made.
+      if (questionnaire) {
+        return {
+          text: response.content?.trim().slice(0, 4_000) || 'Выберите подходящий вариант в карточке.',
+          sources: [...sources.values()],
+          questionnaire,
+          ...(confirmationCard ? { confirmationCard } : {}),
+          ...(actionLink ? { actionLink } : {}),
+        };
+      }
+      if (confirmationCard) {
+        return {
+          text: 'Проверьте карточку изменения ниже. Данные не изменятся, пока вы не подтвердите запрос.',
+          sources: [...sources.values()],
+          confirmationCard,
+          ...(actionLink ? { actionLink } : {}),
+        };
+      }
+      if (actionLink) {
+        return {
+          text: 'Чтобы продолжить смену почты, откройте защищённую форму по ссылке ниже.',
+          sources: [...sources.values()],
+          actionLink,
+        };
+      }
+      if (handoffMessage) {
+        return { text: handoffMessage, sources: [...sources.values()] };
       }
     }
 
@@ -214,6 +253,28 @@ function readConfirmationCard(value: unknown): AssistantConfirmationCard | null 
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function logToolCall(toolCallId: string, toolName: string, rawArguments: string) {
+  logger.log(JSON.stringify({
+    event: 'assistant_tool_call',
+    toolCallId,
+    toolName,
+    arguments: redactSensitiveText(rawArguments),
+  }));
+}
+
+function logToolResult(toolCallId: string, toolName: string, data: unknown) {
+  const serialized = redactSensitiveText(JSON.stringify(data) ?? 'null');
+  const error = isRecord(data) && typeof data.error === 'string' ? data.error : undefined;
+  logger.log(JSON.stringify({
+    event: 'assistant_tool_result',
+    toolCallId,
+    toolName,
+    outcome: error ? 'failure' : 'success',
+    ...(error ? { reason: error } : {}),
+    result: serialized.slice(0, 2_000),
+  }));
 }
 
 export function redactSensitiveText(text: string): string {

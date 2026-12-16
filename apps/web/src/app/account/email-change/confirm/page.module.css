@@ -1,0 +1,24 @@
+.page { min-height: 100dvh; padding: clamp(18px, 4vw, 42px); background: var(--brand-cream); color: var(--brand-ink); }
+.shell { display: flex; width: min(100%, 1160px); min-height: calc(100dvh - clamp(36px, 8vw, 84px)); flex-direction: column; margin: 0 auto; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-bottom: 20px; border-bottom: 1px solid var(--brand-border); }
+.secure { display: inline-flex; align-items: center; gap: 7px; color: var(--brand-muted); font-size: 9px; font-weight: 650; letter-spacing: .1em; }
+.secure svg { color: var(--brand-wine); }
+.card { width: min(100%, 510px); margin: auto; padding: clamp(28px, 6vw, 48px); border: 1px solid var(--brand-border); border-radius: 17px; background: var(--brand-paper); box-shadow: 0 18px 55px rgb(75 42 39 / 6%); text-align: center; }
+.loadingIcon,.successIcon,.errorIcon { display: grid; width: 58px; height: 58px; place-items: center; margin: 0 auto 23px; border-radius: 18px; }
+.loadingIcon { background: var(--brand-wine-soft); color: var(--brand-wine); }
+.successIcon { background: #edf2eb; color: #536e51; }
+.errorIcon { background: #fcf2f1; color: #8a3848; }
+.eyebrow { color: var(--brand-wine); font-size: 9px; font-weight: 750; letter-spacing: .14em; }
+.card h1 { margin-top: 10px; font-size: clamp(25px, 5vw, 34px); font-weight: 650; letter-spacing: -.05em; }
+.message { max-width: 370px; margin: 12px auto 0; color: var(--brand-muted); font-size: 12px; line-height: 1.7; }
+.info { display: flex; align-items: flex-start; gap: 10px; margin-top: 24px; padding: 14px; border: 1px solid var(--brand-border-soft); border-radius: 10px; background: #fcf8f2; color: var(--brand-muted); font-size: 10px; line-height: 1.55; text-align: left; }
+.info svg { flex: 0 0 auto; color: var(--brand-wine); }
+.button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; gap: 9px; margin-top: 24px; padding: 0 20px; border-radius: 9px; background: var(--brand-wine); color: #fff; font-size: 11px; font-weight: 650; transition: background 150ms ease, transform 150ms ease; }
+.button:hover { transform: translateY(-1px); background: var(--brand-wine-dark); }
+.footerNote { margin-top: 24px; color: #9a8f88; font-size: 9px; line-height: 1.5; }
+.spinner { animation: spin 900ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-top: 16px; border-top: 1px solid var(--brand-border); color: var(--brand-muted); font-size: 9px; }
+.footer span:first-child { color: var(--brand-wine); font-weight: 700; }
+@media (max-width: 520px) { .page { padding: 16px; } .topbar { align-items: flex-start; flex-direction: column; } .card { padding: 32px 22px; } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } .button { transition: none; } }

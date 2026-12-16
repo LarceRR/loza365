@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
-import { CheckCheck, Headset, Send } from "lucide-react";
+import { ArrowRight, CheckCheck, Headset, Send } from "lucide-react";
 import { AccountControl } from "../../components/account-control";
 import styles from "./page.module.css";
 
@@ -51,6 +51,7 @@ type ChatMessage = {
     actionLink?: { label: string; url: string };
     confirmationCard?: ConfirmationCard;
     questionnaire?: Questionnaire;
+    questionnaireAnswer?: QuestionnaireAnswer;
     proactive?: boolean;
     deliveryStatus?: "FAILED";
   } | null;
@@ -658,7 +659,12 @@ export default function ChatPage() {
               const showDate = !previous || !isSameDay(previous.sentAt, message.sentAt);
               const showSender = message.role !== "USER" && message.role !== "SYSTEM" && (!previous || previous.role !== message.role);
               const isSystemNotice = message.role === "SYSTEM" && message.meta?.deliveryStatus !== "FAILED";
-              const hasResponse = conversation.messages.some((item) => item.role === "USER" && BigInt(item.sequence) > BigInt(message.sequence));
+              const questionnaireResolved = message.meta?.questionnaire
+                ? conversation.messages.some((item) =>
+                    (item.role === "USER" && item.meta?.questionnaireAnswer?.questionnaireId === message.meta!.questionnaire!.id)
+                    || (item.role === "ASSISTANT" && item.meta?.questionnaire && BigInt(item.sequence) > BigInt(message.sequence))
+                  )
+                : false;
               const previousUserMessage = conversation.messages.slice(0, index).reverse().find((item) => item.role === "USER");
               return (
               <Fragment key={message.id}>
@@ -684,11 +690,6 @@ export default function ChatPage() {
                   </div>
                 )}
                 <p className={styles.text}>{renderMessageText(message.text)}</p>
-                {message.meta?.actionLink && (
-                  <a className={styles.actionLink} href={message.meta.actionLink.url}>
-                    {message.meta.actionLink.label}
-                  </a>
-                )}
                 <div className={styles.messageFooter}>
                   <time className={styles.messageTime} dateTime={message.sentAt}>
                     {new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
@@ -704,7 +705,16 @@ export default function ChatPage() {
                   )}
                 </div>
 
-                {message.meta?.questionnaire && !hasResponse && (
+                {message.meta?.actionLink && (
+                  <section className={styles.actionPanel} aria-label="Действие">
+                    <a className={styles.actionLink} href={message.meta.actionLink.url}>
+                      <span>{message.meta.actionLink.label}</span>
+                      <ArrowRight size={15} strokeWidth={2} aria-hidden="true" />
+                    </a>
+                  </section>
+                )}
+
+                {message.meta?.questionnaire && !questionnaireResolved && (
                   <section className={styles.questionnaire} aria-label="Варианты ответа">
                     <strong className={styles.questionnaireQuestion}>{message.meta.questionnaire.question}</strong>
                     <div className={styles.questionnaireOptions}>

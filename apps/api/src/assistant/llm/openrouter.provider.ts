@@ -77,7 +77,7 @@ export class OpenRouterProvider implements LlmProvider {
         break;
       } catch (error) {
         const networkDetails = describeNetworkError(error, this.environment.OPENROUTER_API_KEY);
-        logFailure('network_error', {
+        logFailure(isTimeoutError(error) ? 'request_timeout' : 'network_error', {
           requestId,
           model: this.environment.OPENROUTER_MODEL,
           attempt,
@@ -124,9 +124,26 @@ export class OpenRouterProvider implements LlmProvider {
       );
     }
 
+    let responseText: string;
+    try {
+      responseText = await response.text();
+    } catch (error) {
+      logFailure(isTimeoutError(error) ? 'response_body_timeout' : 'response_body_error', {
+        requestId,
+        model: this.environment.OPENROUTER_MODEL,
+        status: response.status,
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+        errorMessage: sanitizeLogText(
+          error instanceof Error ? error.message : String(error),
+          this.environment.OPENROUTER_API_KEY,
+        ),
+      });
+      throw new ServiceUnavailableException('The assistant model response could not be read');
+    }
+
     let payload: unknown;
     try {
-      payload = await response.json();
+      payload = JSON.parse(responseText) as unknown;
     } catch (error) {
       logFailure('invalid_json_response', {
         requestId,
@@ -138,9 +155,7 @@ export class OpenRouterProvider implements LlmProvider {
           this.environment.OPENROUTER_API_KEY,
         ),
       });
-      throw new ServiceUnavailableException(
-        'The assistant model returned an invalid response',
-      );
+      throw new ServiceUnavailableException('The assistant model returned invalid JSON');
     }
 
     const choice = readFirstChoice(payload);
@@ -314,4 +329,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isTransientNetworkError(error: unknown): boolean {
   return error instanceof TypeError || error instanceof DOMException;
+}
+
+function isTimeoutError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'TimeoutError';
 }

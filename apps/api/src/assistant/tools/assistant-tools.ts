@@ -216,7 +216,7 @@ export class AssistantTools {
       defineAssistantTool({
         name: 'get_photo_diagnostics',
         description:
-          'Diagnose all photo and delivery records for a certificate. Use when the customer asks why a photo has not arrived, is missing, or has different statuses across the cabinet and Telegram. The server checks ownership before reading photo records. If facts conflict or delivery status is unknown, the tool creates or reuses a manager ticket and returns its ticket number. Never claim a handoff unless this tool returns a handoff object.',
+          'Diagnose all photo and delivery records for a certificate. Use when the customer asks why a photo has not arrived, is missing, or has different statuses across the cabinet and Telegram. The server checks ownership before reading photo records. Explain the supplied reviewDescription and delivery descriptions in natural Russian; these are the customer-facing status explanations. Never expose internal status codes or promise automatic delivery or a timeline unless the returned descriptions provide that fact. If facts conflict or delivery status is unknown, the tool creates or reuses a manager ticket and returns its ticket number. Never claim a handoff unless this tool returns a handoff object.',
         schema: photoDiagnosticsSchema,
         execute: async (context, { certificateNumber }) => {
           const result = await this.photos.getDiagnostics({
@@ -225,7 +225,7 @@ export class AssistantTools {
             certificateNumber,
           });
           return {
-            data: result,
+            data: toAssistantPhotoDiagnostics(result),
             sources:
               'error' in result
                 ? []
@@ -292,4 +292,35 @@ export class AssistantTools {
       }),
     ];
   }
+}
+
+function toAssistantPhotoDiagnostics(
+  result: Awaited<ReturnType<PhotosService['getDiagnostics']>>,
+) {
+  if ('error' in result) return result;
+  return {
+    certificateNumber: result.certificateNumber,
+    currentVine: result.currentVine,
+    photos: result.photos.map((photo) => ({
+      capturedAtMoscow: photo.capturedAtMoscow,
+      reviewDescription: photo.reviewDescription,
+      scheduledPublicationAtMoscow: photo.scheduledPublicationAtMoscow,
+      deliveries: photo.deliveries.map((delivery) => ({
+        channel: delivery.channel === 'CABINET' ? 'личный кабинет' : 'Telegram',
+        description: delivery.description,
+      })),
+    })),
+    telegramConnected: result.telegramConnected,
+    historicalPhotosNotShown: result.historicalPhotosNotShown,
+    handoff: result.handoff
+      ? {
+          created: result.handoff.created,
+          ...('ticketNumber' in result.handoff
+            ? { ticketNumber: result.handoff.ticketNumber }
+            : {}),
+        }
+      : null,
+    hasPhotos: result.hasPhotos,
+    guidance: result.guidance,
+  };
 }

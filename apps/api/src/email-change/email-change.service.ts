@@ -144,9 +144,16 @@ export class EmailChangeService {
       select: { id: true, status: true, expiresAt: true },
     });
     if (candidate?.status === 'PENDING' && candidate.expiresAt && candidate.expiresAt.getTime() <= Date.now()) {
-      await this.prisma.emailChangeRequest.updateMany({
-        where: { id: candidate.id, status: 'PENDING', tokenHash },
-        data: { status: 'EXPIRED', tokenHash: null },
+      await this.prisma.$transaction(async (tx) => {
+        await tx.emailChangeRequest.updateMany({
+          where: { id: candidate.id, status: 'PENDING', tokenHash },
+          data: { status: 'EXPIRED', tokenHash: null },
+        });
+        // Keep the simulated email as history, but remove its expired one-time URL.
+        await tx.devMail.updateMany({
+          where: { requestId: candidate.id },
+          data: { confirmationUrl: '' },
+        });
       });
       throw new GoneException('Ссылка недействительна или устарела.');
     }
@@ -168,6 +175,11 @@ export class EmailChangeService {
         data: { status: 'CONFIRMED', confirmedAt: new Date(), tokenHash: null },
       });
       if (claimed.count !== 1) throw new GoneException('Ссылка уже использована или устарела.');
+      // The inbox entry remains visible as a used email; the consumed token does not.
+      await tx.devMail.updateMany({
+        where: { requestId: request.id },
+        data: { confirmationUrl: '' },
+      });
       await tx.profile.update({
         where: { id: request.profileId },
         data: { loginEmail: request.newEmail, revision: { increment: 1 } },
@@ -190,9 +202,27 @@ export class EmailChangeService {
     const messages = await this.prisma.devMail.findMany({
       orderBy: { createdAt: 'desc' },
       take: 100,
-      select: { id: true, recipient: true, subject: true, confirmationUrl: true, createdAt: true },
+      select: {
+        id: true,
+        recipient: true,
+        subject: true,
+        confirmationUrl: true,
+        createdAt: true,
+        request: { select: { status: true, expiresAt: true } },
+      },
     });
-    return messages;
+    const now = new Date();
+    return messages.map(({ request, ...mail }) => {
+      const expired = request.status === 'PENDING' &&
+        request.expiresAt !== null && request.expiresAt.getTime() <= now.getTime();
+      const status = expired ? 'EXPIRED' : request.status;
+      return {
+        ...mail,
+        status,
+        // Do not return an already-used or expired one-time token to the UI.
+        confirmationUrl: status === 'PENDING' ? mail.confirmationUrl : null,
+      };
+    });
   }
 
   async resetMailbox() {
