@@ -29,7 +29,7 @@ Product requirements: `Loza365 — технический план ИИ-аген
 | Concurrent changes (F6) | Confirm flow uses a transaction, row locks for pending action/entity, current policy re-checks and revision-conditioned writes. | Existing concurrency protections retained and covered by current regression tests. |
 | Environment/secrets (F7) | `.env*` is ignored except `.env.example`; production requires `COOKIE_SECRET`. The example contains documented synthetic demo values, not a live key. | No secret-related code change confirmed. |
 | Types (F8) | API TypeScript config already enables `strict: true`; searches found no `@ts-ignore` or `as any` matches. | No redundant tsconfig rewrite. |
-| External failures (F9) | Assistant task worker has bounded retry/backoff and persists a user-visible terminal failure; task queue is PostgreSQL-backed. | Existing retry behavior retained; check other external providers for uncovered paths before final closeout. |
+| External failures (F9) | OpenRouter already has a 30-second timeout, bounded network retries, HTTP/JSON validation and sanitized diagnostics. The task worker persists retry/final failure state; handoff failure is surfaced rather than reported as success. | Verified existing protections; no duplicate retry framework added. No standalone Telegram HTTP client exists in the source tree. |
 | README (F10) | Contains install, DB, seed, dev, test and demo instructions. | No documentation rewrite based on the audit's unsupported absence claim. |
 | Rate limiting | Chat has a per-session in-process limiter (20 requests/minute) on message and handoff writes. | Existing protection retained. It is process-local; shared storage would be needed only for a multi-instance deployment. |
 
@@ -38,7 +38,7 @@ Product requirements: `Loza365 — технический план ИИ-аген
 - [x] Confirm repository, default branch, recent commits, root structure, manifests, CI workflow, API instructions, and key file sizes.
 - [x] Add this progress journal before implementation.
 - [x] Read the product technical plan and relevant architecture, code-cleanup and security audit methodology.
-- [x] Verify key security, ownership, change-confirmation, queue, documentation and environment controls before editing.
+- [x] Verify key security, ownership, change-confirmation, queue, provider failure, documentation and environment controls before editing.
 - [x] Decompose chat UI and workspace logic; extract Socket.IO lifecycle.
 - [x] Remove continuous 3-second REST polling; retain initial and reconnect synchronization.
 - [x] Decompose manager queue and ticket-detail UI.
@@ -46,17 +46,16 @@ Product requirements: `Loza365 — технический план ИИ-аген
 - [x] Separate assistant queue persistence from conversation history and add persistence tests.
 - [x] Separate change proposal creation from confirmation/cancellation service.
 - [x] Extract assistant system prompt and add guardrail tests.
-- [ ] Obtain a green full CI run for the latest message-renderer and realtime changes.
-- [ ] Finish review of remaining external provider error paths.
-- [ ] Review final diff and record any genuinely unassessed areas.
+- [x] Complete a full green GitHub Actions run on the latest application changes.
+- [x] Review the final diff and record remaining architectural limits.
 
 ## Implementation log
 
 ### 2026-12-16 - Frontend decomposition and realtime
 
-- `apps/web/src/app/chat/page.tsx`: 907 → small composition page. View responsibilities are in `chat-header.tsx`, `chat-messages.tsx`, and `chat-composer.tsx`. Types are in `chat.types.ts`; state and commands are in `use-chat-workspace.ts`; Socket.IO connection and event lifecycle are in `use-chat-realtime.ts`.
+- `apps/web/src/app/chat/page.tsx`: 907 → 79 lines. View responsibilities are in `chat-header.tsx`, `chat-messages.tsx`, and `chat-composer.tsx`. Types are in `chat.types.ts`; state and commands are in `use-chat-workspace.ts` (478 lines); Socket.IO connection and event lifecycle are in `use-chat-realtime.ts` (66 lines).
 - `use-chat-workspace.ts` now delegates realtime to the dedicated hook and no longer polls `/chat/conversation` every 3 seconds. On socket reconnect it requests one authoritative REST refresh.
-- `apps/web/src/app/manager/page.tsx`: 628 → small composition page. Queue and selected ticket presentation moved to `manager-ticket-queue.tsx` and `manager-ticket-detail.tsx`; local formatting utilities are in `manager-presentation.tsx`.
+- `apps/web/src/app/manager/page.tsx`: 628 → 65 lines. Queue and selected ticket presentation moved to `manager-ticket-queue.tsx` and `manager-ticket-detail.tsx`; local formatting utilities are in `manager-presentation.tsx`. Session and queue actions remain in `use-manager-workspace.ts`.
 - The identical Markdown message renderer used by both views is now shared; CSS ownership remains per view.
 - Structural moves preserve current UI markup, endpoints, payloads, and business rules. The only intentional networking change is removing redundant periodic REST polling in favor of the existing Socket.IO event path and reconnect resync.
 
@@ -68,9 +67,17 @@ Product requirements: `Loza365 — технический план ИИ-аген
 - Moved prompt construction into `assistant/prompts/system.prompt.ts`; tests preserve date injection and key conversation-continuity/questionnaire rules.
 - Shared helpers now cover message sequence serialization, Prisma JSON normalization and Prisma unique-constraint detection.
 
-## Verification notes
+## Final verification
 
-- GitHub Actions completed successfully on commit `b78cf620` for the preceding backend/proposal and manager-component changes: API/web lint, type-check, unit tests, API E2E, production builds and Playwright UI E2E all passed.
-- Additional shared-renderer and Socket.IO changes are in the current CI queue; do not treat them as verified until a full run on the latest `main` head succeeds.
-- Local project commands were not run in this session because the repository was edited through GitHub and no project checkout/runtime was available.
-- GitHub Actions is the source of truth for lint, type-check, unit/API E2E, production builds and Playwright UI tests. Only successful completed runs count as verification.
+- Latest full GitHub Actions run: [`49888450821`](https://github.com/LarceRR/loza365/actions/runs/49888450821).
+- Validated application commit: `6580c8ab80e7c9192660c6de1ae12dbf0cc1cc6d`.
+- Result: **success**. The workflow completed database migration and seed, API/web lint, type-check, unit tests, API E2E, API and web production builds, Playwright browser setup and Playwright UI E2E.
+- Diff against the starting revision: 33 files changed, 2,819 additions and 2,090 deletions.
+- Local project commands were not run in this session because the repository was edited through GitHub and no project checkout/runtime was available. GitHub Actions is the verification source of truth for this work.
+
+## Remaining known limits (not blockers for this refactor)
+
+- `ChatRateLimiter` stores counters in the API process. A multi-instance deployment would require shared storage such as Redis; this was not introduced without a corresponding deployment need.
+- CSS remains page-scoped because the overlapping selectors were not sufficiently identical to justify a broad style migration.
+- OpenRouter remains disabled in production by the existing environment policy. This refactor does not change provider policy or introduce a new LLM vendor.
+- No microservices, CQRS, new database, or wholesale stack migration were introduced.
