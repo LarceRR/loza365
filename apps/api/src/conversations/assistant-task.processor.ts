@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { AssistantOrchestrator } from '../assistant/assistant-orchestrator.js';
 import { ConversationsRepository } from './conversations.repository.js';
+import { AssistantTaskRepository } from './assistant-task.repository.js';
 import { ConversationsGateway } from './conversations.gateway.js';
 import { HandoffService } from '../handoff/handoff.service.js';
 import { requestContext } from '../common/request-context.js';
@@ -24,6 +25,7 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
   private lastQueuePollErrorAt = 0;
 
   constructor(
+    private readonly assistantTasks: AssistantTaskRepository,
     private readonly conversations: ConversationsRepository,
     private readonly assistant: AssistantOrchestrator,
     private readonly realtime: ConversationsGateway,
@@ -42,10 +44,10 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
   async processNext() {
     if (this.running) return;
     this.running = true;
-    let task: Awaited<ReturnType<ConversationsRepository['claimNextAssistantTask']>> = null;
+    let task: Awaited<ReturnType<AssistantTaskRepository['claimNextAssistantTask']>> = null;
 
     try {
-      task = await this.conversations.claimNextAssistantTask();
+      task = await this.assistantTasks.claimNextAssistantTask();
       if (!task) return;
       const claimedTask = task;
 
@@ -53,7 +55,7 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
       if (processingStatus) this.realtime.publishTask(claimedTask.conversationId, processingStatus);
 
       if (claimedTask.attempts > claimedTask.maxAttempts) {
-        const failed = await this.conversations.retryOrFailAssistantTask(claimedTask, 0);
+        const failed = await this.assistantTasks.retryOrFailAssistantTask(claimedTask, 0);
         if (failed) {
           if (failed.message) this.realtime.publishMessage(claimedTask.conversationId, failed.message);
           this.realtime.publishTask(claimedTask.conversationId, failed.task);
@@ -79,7 +81,7 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
       const reply = claimedTask.requestId
         ? await requestContext.run(claimedTask.requestId, respond)
         : await respond();
-      const completed = await this.conversations.completeAssistantTask(claimedTask, reply);
+      const completed = await this.assistantTasks.completeAssistantTask(claimedTask, reply);
       if (completed) {
         // Keep the typing bubble visible until the assistant reply is delivered.
         this.realtime.publishMessage(claimedTask.conversationId, completed.message);
@@ -99,7 +101,7 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
           BASE_RETRY_DELAY_MS * 2 ** Math.max(0, task.attempts - 1),
         );
         try {
-          const failed = await this.conversations.retryOrFailAssistantTask(task, delay);
+          const failed = await this.assistantTasks.retryOrFailAssistantTask(task, delay);
           if (failed) {
             // Deliver the final assistant bubble before hiding the typing indicator.
             if (failed.message) this.realtime.publishMessage(task.conversationId, failed.message);
@@ -133,7 +135,7 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async createProviderFailureHandoff(task: NonNullable<Awaited<ReturnType<ConversationsRepository['claimNextAssistantTask']>>>) {
+  private async createProviderFailureHandoff(task: NonNullable<Awaited<ReturnType<AssistantTaskRepository['claimNextAssistantTask']>>>) {
     if (!this.handoff) return;
     try {
       const requestHandoff = () => this.handoff!.requestFromSystem({
