@@ -1,13 +1,17 @@
 import {
   Inject,
   Injectable,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { APP_ENV } from '../../config/env.js';
 import type { AppEnvironment } from '../../config/env.js';
+import { requestContext } from '../../common/request-context.js';
 import type { ChatMessage, LlmProvider } from '../assistant.types.js';
 
 const REQUEST_TIMEOUT_MS = 30_000;
+const MAX_NETWORK_ATTEMPTS = 2;
+const logger = new Logger('OpenRouterProvider');
 
 @Injectable()
 export class OpenRouterProvider implements LlmProvider {
@@ -21,19 +25,30 @@ export class OpenRouterProvider implements LlmProvider {
       parameters: Record<string, unknown>;
     }[];
   }) {
+    const requestId = requestContext.getRequestId();
+
     if (this.environment.NODE_ENV === 'production') {
+      logFailure('provider_disabled_in_production', {
+        requestId,
+        model: this.environment.OPENROUTER_MODEL,
+      });
       throw new ServiceUnavailableException(
         'OpenRouter is disabled in production until an approved provider is configured',
       );
     }
     if (!this.environment.OPENROUTER_API_KEY) {
+      logFailure('missing_api_key', {
+        requestId,
+        model: this.environment.OPENROUTER_MODEL,
+        environment: this.environment.NODE_ENV,
+      });
       throw new ServiceUnavailableException(
         'The assistant model is not configured',
       );
     }
 
     let response: Response | undefined;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
+    for (let attempt = 1; attempt <= MAX_NETWORK_ATTEMPTS; attempt += 1) {
       try {
         response = await fetch(
           'https://openrouter.ai/api/v1/chat/completions',
@@ -61,7 +76,15 @@ export class OpenRouterProvider implements LlmProvider {
         );
         break;
       } catch (error) {
-        if (attempt === 1 || !isTransientNetworkError(error)) {
+        const networkDetails = describeNetworkError(error, this.environment.OPENROUTER_API_KEY);
+        logFailure('network_error', {
+          requestId,
+          model: this.environment.OPENROUTER_MODEL,
+          attempt,
+          maxAttempts: MAX_NETWORK_ATTEMPTS,
+          ...networkDetails,
+        });
+        if (attempt === MAX_NETWORK_ATTEMPTS || !isTransientNetworkError(error)) {
           throw new ServiceUnavailableException(
             'The assistant model is temporarily unavailable',
           );
@@ -69,15 +92,70 @@ export class OpenRouterProvider implements LlmProvider {
       }
     }
 
-    if (!response?.ok) {
+    if (!response) {
+      logFailure('empty_provider_response', {
+        requestId,
+        model: this.environment.OPENROUTER_MODEL,
+      });
       throw new ServiceUnavailableException(
         'The assistant model is temporarily unavailable',
       );
     }
 
-    const payload: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const providerError = await readHttpError(response);
+      logFailure('http_error', {
+        requestId,
+        model: this.environment.OPENROUTER_MODEL,
+        status: response.status,
+        statusText: response.statusText,
+        providerRequestId:
+          response.headers.get('x-request-id') ??
+          response.headers.get('x-openrouter-request-id') ??
+          undefined,
+        providerErrorCode: providerError.code,
+        providerErrorMessage: sanitizeLogText(
+          providerError.message,
+          this.environment.OPENROUTER_API_KEY,
+        ),
+      });
+      throw new ServiceUnavailableException(
+        'The assistant model is temporarily unavailable',
+      );
+    }
+
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      logFailure('invalid_json_response', {
+        requestId,
+        model: this.environment.OPENROUTER_MODEL,
+        status: response.status,
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+        errorMessage: sanitizeLogText(
+          error instanceof Error ? error.message : String(error),
+          this.environment.OPENROUTER_API_KEY,
+        ),
+      });
+      throw new ServiceUnavailableException(
+        'The assistant model returned an invalid response',
+      );
+    }
+
     const choice = readFirstChoice(payload);
     if (!choice) {
+      const providerError = readProviderError(payload);
+      logFailure('invalid_provider_response', {
+        requestId,
+        model: this.environment.OPENROUTER_MODEL,
+        providerErrorCode: providerError.code,
+        providerErrorMessage: sanitizeLogText(
+          providerError.message,
+          this.environment.OPENROUTER_API_KEY,
+        ),
+        responseKeys: isRecord(payload) ? Object.keys(payload).slice(0, 20) : [],
+      });
       throw new ServiceUnavailableException(
         'The assistant model returned an invalid response',
       );
@@ -85,6 +163,90 @@ export class OpenRouterProvider implements LlmProvider {
 
     return choice;
   }
+}
+
+function logFailure(
+  reason: string,
+  details: Record<string, string | number | undefined | string[]>,
+) {
+  logger.error(
+    JSON.stringify({
+      event: 'assistant_provider_failure',
+      provider: 'openrouter',
+      reason,
+      ...details,
+    }),
+  );
+}
+
+async function readHttpError(response: Response): Promise<{
+  code?: string | number;
+  message?: string;
+}> {
+  const body = await response.text().catch(() => '');
+  if (!body) return {};
+  try {
+    return readProviderError(JSON.parse(body) as unknown);
+  } catch {
+    return { message: body.slice(0, 300) };
+  }
+}
+
+function readProviderError(value: unknown): {
+  code?: string | number;
+  message?: string;
+} {
+  if (!isRecord(value) || !isRecord(value.error)) return {};
+  const error = value.error;
+  return {
+    ...(typeof error.code === 'string' || typeof error.code === 'number'
+      ? { code: error.code }
+      : {}),
+    ...(typeof error.message === 'string' ? { message: error.message } : {}),
+  };
+}
+
+function sanitizeLogText(value: string | undefined, apiKey: string): string | undefined {
+  if (!value) return undefined;
+  let sanitized = value
+    .replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]')
+    .replace(/sk-(?:or-v1-)?[A-Za-z0-9_-]{8,}/gi, '[REDACTED]')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[EMAIL]')
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim();
+  if (apiKey) sanitized = sanitized.replaceAll(apiKey, '[REDACTED]');
+  return sanitized.slice(0, 300);
+}
+
+function describeNetworkError(
+  error: unknown,
+  apiKey: string,
+): Record<string, string | number | undefined> {
+  const errorName = error instanceof Error ? error.name : 'UnknownError';
+  const errorMessage = sanitizeLogText(
+    error instanceof Error ? error.message : String(error),
+    apiKey,
+  );
+  const cause =
+    error instanceof Error && 'cause' in error ? error.cause : undefined;
+  const causeRecord = isRecord(cause) ? cause : undefined;
+  const causeCode =
+    causeRecord && (typeof causeRecord.code === 'string' || typeof causeRecord.code === 'number')
+      ? causeRecord.code
+      : undefined;
+  const causeMessage =
+    cause instanceof Error
+      ? sanitizeLogText(cause.message, apiKey)
+      : causeRecord && typeof causeRecord.message === 'string'
+        ? sanitizeLogText(causeRecord.message, apiKey)
+        : undefined;
+
+  return {
+    errorName,
+    errorMessage,
+    ...(causeCode !== undefined ? { causeCode } : {}),
+    ...(causeMessage ? { causeMessage } : {}),
+  };
 }
 
 function toOpenRouterMessage(message: ChatMessage) {
