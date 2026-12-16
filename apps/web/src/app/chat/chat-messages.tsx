@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import type { RefObject } from "react";
 import { ArrowRight, CheckCheck } from "lucide-react";
 import type { Conversation, Questionnaire, TaskStatus } from "./chat.types";
