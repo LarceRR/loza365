@@ -70,7 +70,7 @@ export class AssistantOrchestrator {
 
       if (response.toolCalls.length === 0) {
         const text = response.content?.trim().slice(0, 4_000);
-        if (text && !questionnaire && containsUnstructuredQuestion(text)) {
+        if (text && (text.includes('?') || (!questionnaire && containsUnstructuredQuestion(text))) ) {
           if (!questionRepairAttempted) {
             questionRepairAttempted = true;
             messages.push({ role: 'assistant', content: text });
