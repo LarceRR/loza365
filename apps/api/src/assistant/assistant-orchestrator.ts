@@ -17,6 +17,14 @@ const logger = new Logger('AssistantOrchestrator');
 const MAX_ITERATIONS = 5;
 const MAX_HISTORY = 20;
 
+type AssistantResponse = {
+  text: string;
+  sources: AssistantSource[];
+  confirmationCard?: AssistantConfirmationCard;
+  questionnaire?: AssistantQuestionnaire;
+  actionLink?: { label: string; url: string };
+};
+
 @Injectable()
 export class AssistantOrchestrator {
   constructor(
@@ -32,7 +40,7 @@ export class AssistantOrchestrator {
       text: string;
       questionnaireAnswer?: AssistantQuestionnaireAnswer;
     }[],
-  ) {
+  ): Promise<AssistantResponse> {
     const emailResponse = await this.handleEmailChangeIntent(context, history);
     if (emailResponse) return emailResponse;
 
@@ -156,7 +164,7 @@ export class AssistantOrchestrator {
       text: string;
       questionnaireAnswer?: AssistantQuestionnaireAnswer;
     }[],
-  ) {
+  ): Promise<AssistantResponse | null> {
     const latest = history.at(-1);
     if (!latest || latest.role !== 'USER') return null;
 
