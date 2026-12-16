@@ -1,0 +1,42 @@
+.page { min-height: 100dvh; padding: clamp(18px, 4vw, 42px); background: var(--brand-cream); color: var(--brand-ink); }
+.shell { display: flex; width: min(100%, 980px); min-height: calc(100dvh - clamp(36px, 8vw, 84px)); flex-direction: column; margin: 0 auto; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-bottom: 20px; border-bottom: 1px solid var(--brand-border); }
+.heading { max-width: 650px; padding: clamp(38px, 7vh, 68px) 0 26px; }
+.backLink { display: inline-flex; align-items: center; gap: 7px; color: var(--brand-muted); font-size: 10px; font-weight: 600; }
+.backLink:hover { color: var(--brand-wine); }
+.titleRow { display: flex; align-items: center; gap: 14px; margin-top: 24px; }
+.titleIcon,.mailIcon { display: grid; flex: 0 0 auto; place-items: center; border-radius: 13px; background: var(--brand-wine-soft); color: var(--brand-wine); }
+.titleIcon { width: 48px; height: 48px; }
+.eyebrow { color: var(--brand-wine); font-size: 9px; font-weight: 750; letter-spacing: .13em; }
+.titleRow h1 { margin-top: 4px; font-size: clamp(24px, 4vw, 34px); font-weight: 650; letter-spacing: -.05em; }
+.description { max-width: 580px; margin: 16px 0 0 62px; color: var(--brand-muted); font-size: 12px; line-height: 1.65; }
+.error { display: flex; align-items: flex-start; gap: 8px; padding: 12px; border: 1px solid #eacfd1; border-radius: 9px; background: #fcf2f1; color: #8a3848; font-size: 11px; }
+.error svg { flex: 0 0 auto; }
+.listHeader { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 0; border-top: 1px solid var(--brand-border); color: var(--brand-muted); font-size: 10px; font-weight: 600; }
+.listHeader strong { display: inline-grid; min-width: 22px; height: 22px; place-items: center; margin-left: 5px; border-radius: 50%; background: var(--brand-wine-soft); color: var(--brand-wine); font-size: 9px; }
+.refresh { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--brand-wine); font-size: 10px; font-weight: 650; cursor: pointer; }
+.refresh:disabled { opacity: .6; cursor: wait; }
+.empty { display: grid; min-height: 190px; justify-items: center; align-content: center; gap: 10px; border: 1px dashed var(--brand-border); border-radius: 12px; color: var(--brand-muted); text-align: center; font-size: 11px; }
+.empty svg { color: var(--brand-wine); }
+.empty strong { color: var(--brand-ink); font-size: 13px; }
+.mailList { display: grid; gap: 10px; }
+.mail { display: flex; align-items: flex-start; gap: 14px; padding: 18px; border: 1px solid var(--brand-border); border-radius: 12px; background: var(--brand-paper); box-shadow: 0 8px 25px rgb(75 42 39 / 3%); }
+.mailIcon { width: 38px; height: 38px; border-radius: 11px; }
+.mailBody { min-width: 0; flex: 1; }
+.mailTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.mailTop strong { color: var(--brand-ink); font-size: 12px; font-weight: 650; }
+.mailDetails { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; }
+.mailDetails time { color: var(--brand-muted); font-size: 9px; }
+.statusActive,.statusInactive { padding: 4px 8px; border-radius: 999px; font-size: 9px; font-weight: 650; white-space: nowrap; }
+.statusActive { background: #edf2eb; color: #536e51; }
+.statusInactive { background: var(--brand-wine-soft); color: var(--brand-wine); }
+.mailBody > p { margin-top: 6px; color: var(--brand-muted); font-size: 10px; overflow-wrap: anywhere; }
+.mailBody > p span { color: var(--brand-ink); }
+.openButton { display: inline-flex; min-height: 36px; align-items: center; gap: 7px; margin-top: 14px; padding: 0 12px; border-radius: 8px; background: var(--brand-wine); color: white; font-size: 10px; font-weight: 650; transition: background 150ms ease; }
+.openButton:hover { background: var(--brand-wine-dark); }
+.notice { display: flex; align-items: flex-start; gap: 8px; margin-top: 20px; padding: 12px 14px; border: 1px solid var(--brand-border-soft); border-radius: 9px; color: var(--brand-muted); font-size: 10px; line-height: 1.5; }
+.notice svg { flex: 0 0 auto; color: var(--brand-wine); }
+.spinner { animation: spin 900ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 520px) { .page { padding: 16px; } .topbar { padding-bottom: 15px; } .heading { padding: 32px 0 22px; } .description { margin-left: 0; } .mail { padding: 14px; } .mailTop { flex-direction: column; gap: 8px; } .mailDetails { flex-wrap: wrap; } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } .openButton { transition: none; } }

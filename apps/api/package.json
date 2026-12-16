@@ -23,7 +23,8 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "migrate": "tsx scripts/migrate.ts",
     "seed": "tsx prisma/seed.ts",
-    "reset:db": "tsx scripts/reset-database.ts"
+    "reset:db": "tsx scripts/reset-database.ts",
+    "test:llm": "node scripts/llm-eval.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

@@ -4,7 +4,10 @@ import { ConversationsRepository } from './conversations.repository.js';
 import { ConversationsGateway } from './conversations.gateway.js';
 import { HandoffService } from '../handoff/handoff.service.js';
 import { ToolRegistry } from '../assistant/tool-registry.js';
-import type { AssistantQuestionnaire } from '../assistant/assistant.types.js';
+import type {
+  AssistantQuestionnaire,
+  AssistantQuestionnaireAnswer,
+} from '../assistant/assistant.types.js';
 
 type ActiveConversation = NonNullable<
   Awaited<ReturnType<ConversationsRepository['findActiveForProfile']>>
@@ -127,6 +130,8 @@ export class ConversationsService {
     profile: AuthenticatedUser,
     text: string,
     clientMessageId: string,
+    requestId?: string,
+    questionnaireAnswer?: AssistantQuestionnaireAnswer,
   ) {
     const conversation = await this.conversations.findActiveForProfile(
       profile.profileId,
@@ -145,6 +150,8 @@ export class ConversationsService {
       senderId: profile.profileId,
       text,
       clientMessageId,
+      requestId,
+      ...(questionnaireAnswer ? { questionnaireAnswer } : {}),
     });
 
     if (!accepted.duplicate) {

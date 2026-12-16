@@ -11,4 +11,5 @@ export interface AuthenticatedUser {
 export interface AuthenticatedRequest extends Request {
   user?: AuthenticatedUser;
   sessionId?: string;
+  requestId?: string;
 }

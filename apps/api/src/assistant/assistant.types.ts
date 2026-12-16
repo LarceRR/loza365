@@ -25,6 +25,12 @@ export interface AssistantSource {
   title: string;
 }
 
+export interface AssistantQuestionnaireAnswer {
+  questionnaireId: string;
+  question: string;
+  selections: { id: string; label: string }[];
+}
+
 export interface AssistantQuestionnaire {
   id: string;
   question: string;

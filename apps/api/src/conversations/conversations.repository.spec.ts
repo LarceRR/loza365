@@ -88,6 +88,30 @@ describe('ConversationsRepository.enqueueUserMessage', () => {
     expect(result.task).toEqual(task);
   });
 
+
+  it('stores the selected questionnaire option with the user message', async () => {
+    const { repository, tx } = createRepository([{ count: 1 }], null);
+    const questionnaireAnswer = {
+      questionnaireId: 'email-choice',
+      question: 'Какую почту нужно изменить?',
+      selections: [{ id: 'delivery_or_gift_email', label: 'Почту для доставки или подарка' }],
+    };
+
+    await repository.enqueueUserMessage({ ...input, questionnaireAnswer });
+
+    expect(tx.message.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        conversationId: input.conversationId,
+        senderId: input.senderId,
+        text: input.text,
+        meta: {
+          questionnaireAnswer,
+        },
+      }),
+      select: expect.any(Object),
+    });
+  });
+
   it('rolls back a message if the conversation has already been closed', async () => {
     const { repository, tx } = createRepository([{ count: 0 }, { count: 0 }, { count: 0 }]);
 
@@ -153,11 +177,34 @@ describe('ConversationsRepository.getAssistantHistory', () => {
   it('includes the proactive assistant welcome as assistant context for later replies', async () => {
     const prisma = {
       message: {
-        findFirst: vi.fn().mockResolvedValue({ sequence: 3n }),
+        findFirst: vi.fn().mockResolvedValue({ sequence: 2n }),
         findMany: vi.fn().mockResolvedValue([
-          { role: 'ASSISTANT', text: 'Выберите сертификат из списка.' },
-          { role: 'USER', text: 'Статус заказа' },
-          { role: 'ASSISTANT', text: 'Здравствуйте! Помогу разобраться с заказом.' },
+          {
+            role: 'USER',
+            text: 'Почту для доставки или подарка',
+            meta: {
+              questionnaireAnswer: {
+                questionnaireId: 'email-question',
+                question: 'Какую почту нужно изменить?',
+                selections: [{ id: 'delivery', label: 'Почту для доставки или подарка' }],
+              },
+            },
+          },
+          {
+            role: 'ASSISTANT',
+            text: 'Уточните, какую почту нужно изменить.',
+            meta: {
+              questionnaire: {
+                id: 'email-question',
+                question: 'Какую почту нужно изменить?',
+                selectionMode: 'single',
+                options: [
+                  { id: 'login', label: 'Почту для входа', description: 'Изменить адрес для входа в аккаунт.' },
+                  { id: 'delivery', label: 'Почту для доставки или подарка', description: 'Изменить адрес заказа или получателя подарка.' },
+                ],
+              },
+            },
+          },
         ]),
       },
     };
@@ -165,20 +212,30 @@ describe('ConversationsRepository.getAssistantHistory', () => {
 
     const history = await repository.getAssistantHistory('CHAT-1', 'MESSAGE-3');
     expect(history).toEqual([
-      { role: 'ASSISTANT', text: 'Здравствуйте! Помогу разобраться с заказом.' },
-      { role: 'USER', text: 'Статус заказа' },
-      { role: 'ASSISTANT', text: 'Выберите сертификат из списка.' },
+      {
+        role: 'ASSISTANT',
+        text: 'Уточните, какую почту нужно изменить.\n[Карточка вариантов, показанная клиенту]\nВопрос: Какую почту нужно изменить?\nВарианты: Почту для входа; Почту для доставки или подарка',
+      },
+      {
+        role: 'USER',
+        text: 'Почту для доставки или подарка',
+        questionnaireAnswer: {
+          questionnaireId: 'email-question',
+          question: 'Какую почту нужно изменить?',
+          selections: [{ id: 'delivery', label: 'Почту для доставки или подарка' }],
+        },
+      },
     ]);
     const assistantRespond = (messages: {
       role: 'USER' | 'MANAGER' | 'ASSISTANT';
       text: string;
     }[]) => messages;
-    expect(assistantRespond(history)).toHaveLength(3);
+    expect(assistantRespond(history)).toHaveLength(2);
     expect(prisma.message.findMany).toHaveBeenCalledWith({
-      where: { conversationId: 'CHAT-1', sequence: { lte: 3n } },
+      where: { conversationId: 'CHAT-1', sequence: { lte: 2n } },
       orderBy: { sequence: 'desc' },
       take: 100,
-      select: { role: true, text: true },
+      select: { role: true, text: true, meta: true },
     });
   });
 });

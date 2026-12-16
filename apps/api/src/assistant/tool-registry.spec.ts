@@ -5,6 +5,8 @@ import { ToolRegistry } from './tool-registry.js';
 describe('ToolRegistry', () => {
   it('rejects malformed or extra arguments without calling the tool', async () => {
     const execute = vi.fn().mockResolvedValue({ data: { ok: true } });
+    const prisma = { $transaction: vi.fn(async (callback: any) => callback({ auditLog: { create: vi.fn() } })) };
+    const audit = { record: vi.fn(async (tx: any, event: any) => tx.auditLog.create({ data: event })) };
     const registry = new ToolRegistry({
       all: () => [
         defineAssistantTool({
@@ -14,7 +16,7 @@ describe('ToolRegistry', () => {
           execute: async (_context, args) => execute(args),
         }),
       ],
-    });
+    }, prisma as any, audit as any);
 
     await expect(
       registry.execute(

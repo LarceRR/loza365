@@ -1,6 +1,9 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import type { AssistantQuestionnaire } from '../assistant/assistant.types.js';
+import type {
+  AssistantQuestionnaire,
+  AssistantQuestionnaireAnswer,
+} from '../assistant/assistant.types.js';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -12,6 +15,7 @@ type ClaimedAssistantTask = {
   attempts: number;
   maxAttempts: number;
   lockToken: string;
+  requestId?: string | null;
 };
 
 type AssistantReply = {
@@ -19,6 +23,7 @@ type AssistantReply = {
   sources: unknown[];
   confirmationCard?: unknown;
   questionnaire?: AssistantQuestionnaire;
+  actionLink?: { label: string; url: string };
 };
 
 const taskStatusSelect = {
@@ -113,6 +118,8 @@ export class ConversationsRepository {
     senderId: string;
     text: string;
     clientMessageId: string;
+    requestId?: string;
+    questionnaireAnswer?: AssistantQuestionnaireAnswer;
   }) {
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -125,6 +132,9 @@ export class ConversationsRepository {
             text: input.text,
             clientMessageId: input.clientMessageId,
             sentAt: new Date(),
+            ...(input.questionnaireAnswer
+              ? { meta: toPrismaJson({ questionnaireAnswer: input.questionnaireAnswer }) }
+              : {}),
           },
           select: {
             id: true,
@@ -171,6 +181,7 @@ export class ConversationsRepository {
               data: {
                 conversationId: input.conversationId,
                 messageId: message.id,
+                ...(input.requestId ? { requestId: input.requestId } : {}),
               },
               select: taskStatusSelect,
             })
@@ -280,16 +291,30 @@ export class ConversationsRepository {
       },
       orderBy: { sequence: 'desc' },
       take: 100,
-      select: { role: true, text: true },
+      select: { role: true, text: true, meta: true },
     });
 
     return messages.reverse().map((message): {
       role: 'USER' | 'MANAGER' | 'ASSISTANT';
       text: string;
-    } => ({
-      role: message.role === 'USER' ? 'USER' : message.role === 'MANAGER' ? 'MANAGER' : 'ASSISTANT',
-      text: message.text,
-    }));
+      questionnaireAnswer?: AssistantQuestionnaireAnswer;
+    } => {
+      const role = message.role === 'USER'
+        ? 'USER'
+        : message.role === 'MANAGER'
+          ? 'MANAGER'
+          : 'ASSISTANT';
+      const questionnaireAnswer = readQuestionnaireAnswer(message.meta);
+      const questionnaire = readStoredQuestionnaire(message.meta);
+      const text = role === 'ASSISTANT' && questionnaire
+        ? `${message.text}\n[Карточка вариантов, показанная клиенту]\nВопрос: ${questionnaire.question}\nВарианты: ${questionnaire.options.map((option) => option.label).join('; ')}`
+        : message.text;
+      return {
+        role,
+        text,
+        ...(questionnaireAnswer ? { questionnaireAnswer } : {}),
+      };
+    });
   }
 
   async claimNextAssistantTask(): Promise<ClaimedAssistantTask | null> {
@@ -339,6 +364,7 @@ export class ConversationsRepository {
       'RETURNING task."id", task."conversation_id" AS "conversationId",',
       '  task."message_id" AS "messageId", task."attempts",',
       '  task."max_attempts" AS "maxAttempts", task."lock_token" AS "lockToken",',
+      '  task."request_id" AS "requestId",',
       '  (SELECT c."profile_id" FROM "conversations" c WHERE c."id" = task."conversation_id") AS "profileId"',
     ].join('\n');
 
@@ -399,6 +425,7 @@ export class ConversationsRepository {
               ? { confirmationCard: reply.confirmationCard }
               : {}),
             ...(reply.questionnaire ? { questionnaire: reply.questionnaire } : {}),
+            ...(reply.actionLink ? { actionLink: reply.actionLink } : {}),
           }),
         },
         select: messageSelect,
@@ -515,4 +542,55 @@ function isUniqueConstraintError(error: unknown): boolean {
     value.code === '23505' ||
     (value.code === 'P2010' && value.meta?.code === '23505')
   );
+}
+
+
+function readQuestionnaireAnswer(value: unknown): AssistantQuestionnaireAnswer | undefined {
+  if (!isRecord(value) || !isRecord(value.questionnaireAnswer)) return undefined;
+  const answer = value.questionnaireAnswer;
+  if (
+    typeof answer.questionnaireId !== 'string' ||
+    typeof answer.question !== 'string' ||
+    !Array.isArray(answer.selections)
+  ) return undefined;
+  const selections = answer.selections.filter((selection): selection is { id: string; label: string } =>
+    isRecord(selection) &&
+    typeof selection.id === 'string' &&
+    typeof selection.label === 'string',
+  );
+  if (selections.length !== answer.selections.length || selections.length === 0) return undefined;
+  return {
+    questionnaireId: answer.questionnaireId,
+    question: answer.question,
+    selections,
+  };
+}
+
+function readStoredQuestionnaire(value: unknown): AssistantQuestionnaire | undefined {
+  if (!isRecord(value) || !isRecord(value.questionnaire)) return undefined;
+  const candidate = value.questionnaire;
+  if (
+    typeof candidate.id !== 'string' ||
+    typeof candidate.question !== 'string' ||
+    (candidate.selectionMode !== 'single' && candidate.selectionMode !== 'multiple') ||
+    !Array.isArray(candidate.options)
+  ) return undefined;
+  const options = candidate.options.filter((option): option is { id: string; label: string; description: string } =>
+    isRecord(option) &&
+    typeof option.id === 'string' &&
+    typeof option.label === 'string' &&
+    typeof option.description === 'string',
+  );
+  if (options.length !== candidate.options.length || options.length < 2) return undefined;
+  return {
+    id: candidate.id,
+    question: candidate.question,
+    selectionMode: candidate.selectionMode,
+    options,
+    ...(typeof candidate.submitLabel === 'string' ? { submitLabel: candidate.submitLabel } : {}),
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

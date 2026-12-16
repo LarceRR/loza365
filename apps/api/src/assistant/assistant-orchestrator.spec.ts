@@ -263,6 +263,89 @@ describe('AssistantOrchestrator', () => {
     await module.close();
   });
 
+
+  it('lets the model decide when to ask and preserves questionnaire answers in conversation context', async () => {
+    let capturedMessages: Array<{ role: string; content: string }> = [];
+    const llm = {
+      chat: vi.fn(async (input: { messages: Array<{ role: string; content: string }> }) => {
+        capturedMessages = input.messages;
+        return {
+          content: 'Почта для доставки относится к данным заказа, а не к логину.',
+          toolCalls: [],
+        };
+      }),
+    };
+    const tools = {
+      definitions: vi.fn().mockReturnValue([]),
+      execute: vi.fn(),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        AssistantOrchestrator,
+        { provide: LLM_PROVIDER, useValue: llm },
+        { provide: ToolRegistry, useValue: tools },
+        { provide: APP_ENV, useValue: { FIXED_NOW: '2026-12-16T12:00:00+03:00' } },
+      ],
+    }).compile();
+
+    const response = await module.get(AssistantOrchestrator).respond(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      [
+        { role: 'USER', text: 'Поможешь поменять почту?' },
+        { role: 'ASSISTANT', text: 'Выберите назначение почты.' },
+        {
+          role: 'USER',
+          text: 'Почту для доставки или подарка',
+          questionnaireAnswer: {
+            questionnaireId: 'email-question',
+            question: 'Какую почту нужно изменить?',
+            selections: [{
+              id: 'delivery_or_gift_email',
+              label: 'Почту для доставки или подарка',
+            }],
+          },
+        },
+      ],
+    );
+
+    const systemMessage = capturedMessages.find((message) => message.role === 'system');
+    const conversation = capturedMessages.map((message) => message.content).join('\n');
+    expect(systemMessage?.content).toContain('ОБЯЗАТЕЛЬНОЕ ПРАВИЛО ДЛЯ ВОПРОСОВ КЛИЕНТУ');
+    expect(systemMessage?.content).toContain('Решение зависит от смысла диалога, а не от знака вопроса');
+    expect(conversation).toContain('[delivery_or_gift_email] Почту для доставки или подарка');
+    expect(conversation).toContain('продолжай сценарий без повторного уточнения');
+    expect(response.text).toBe('Почта для доставки относится к данным заказа, а не к логину.');
+    expect(tools.execute).not.toHaveBeenCalled();
+    await module.close();
+  });
+
+  it('does not inspect punctuation or rewrite a plain model response in the orchestrator', async () => {
+    const questionText = 'Какой из вариантов подходит вам?';
+    const llm = new FakeLlmProvider([{ content: questionText, toolCalls: [] }]);
+    const tools = {
+      definitions: vi.fn().mockReturnValue([]),
+      execute: vi.fn(),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        AssistantOrchestrator,
+        { provide: LLM_PROVIDER, useValue: llm },
+        { provide: ToolRegistry, useValue: tools },
+        { provide: APP_ENV, useValue: { FIXED_NOW: '2026-12-16T12:00:00+03:00' } },
+      ],
+    }).compile();
+
+    const response = await module.get(AssistantOrchestrator).respond(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      [{ role: 'USER', text: 'Нужна помощь с заказом.' }],
+    );
+
+    expect(response.text).toBe(questionText);
+    expect(response.questionnaire).toBeUndefined();
+    expect(tools.execute).not.toHaveBeenCalled();
+    await module.close();
+  });
+
   it('redacts common sensitive values before sending conversation text to a model', () => {
     const result = redactSensitiveText(
       'Почта user@example.test, телефон +7 999 123-45-67, пароль: abc123 and token=abcdefghijklmnopqrstuvwxyz0123456789',

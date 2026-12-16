@@ -23,10 +23,20 @@ import { SessionGuard } from '../auth/session.guard.js';
 import { ChatRateLimiter } from './chat-rate-limiter.js';
 import { ConversationsService } from './conversations.service.js';
 
+const questionnaireAnswerSchema = z.object({
+  questionnaireId: z.string().trim().min(1).max(100),
+  question: z.string().trim().min(2).max(300),
+  selections: z.array(z.object({
+    id: z.string().trim().min(1).max(40),
+    label: z.string().trim().min(1).max(100),
+  }).strict()).min(1).max(8),
+}).strict();
+
 const sendMessageSchema = z
   .object({
     text: z.string().trim().min(1).max(2_000),
     clientMessageId: z.string().uuid(),
+    questionnaireAnswer: questionnaireAnswerSchema.optional(),
   })
   .strict();
 
@@ -104,6 +114,8 @@ export class ConversationsController {
       user,
       parsed.data.text,
       parsed.data.clientMessageId,
+      request.requestId,
+      parsed.data.questionnaireAnswer,
     );
   }
 }

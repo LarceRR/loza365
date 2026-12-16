@@ -136,6 +136,14 @@ enum JobStatus {
   FAILED
 }
 
+enum EmailChangeStatus {
+  STARTED
+  PENDING
+  CONFIRMED
+  EXPIRED
+  FAILED
+}
+
 model Profile {
   id                    String               @id @db.VarChar(40)
   role                  ProfileRole
@@ -153,6 +161,7 @@ model Profile {
   messages              Message[]            @relation("MessageSender")
   assignedTickets       Ticket[]             @relation("TicketAssignee")
   pendingActions        PendingAction[]
+  emailChangeRequests   EmailChangeRequest[]
 
   @@map("profiles")
 }
@@ -374,6 +383,7 @@ model AssistantTask {
   availableAt    DateTime            @default(now()) @map("available_at") @db.Timestamptz(3)
   lockedAt       DateTime?           @map("locked_at") @db.Timestamptz(3)
   lockToken      String?             @map("lock_token") @db.Uuid
+  requestId      String?             @map("request_id") @db.VarChar(64)
   lastErrorCode  String?             @map("last_error_code") @db.VarChar(80)
   createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -382,6 +392,7 @@ model AssistantTask {
   pendingAction  PendingAction?
 
   @@index([status, availableAt, createdAt])
+  @@index([requestId])
   @@map("assistant_tasks")
 }
 
@@ -455,10 +466,43 @@ model AuditLog {
   entity    String   @db.VarChar(40)
   entityId  String   @map("entity_id") @db.VarChar(80)
   outcome   String   @db.VarChar(20)
+  requestId String?  @map("request_id") @db.VarChar(64)
   details   Json     @default("{}")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([actorId, createdAt])
   @@index([entity, entityId])
+  @@index([requestId])
   @@map("audit_log")
+}
+
+model EmailChangeRequest {
+  id                 String            @id @default(uuid()) @db.Uuid
+  profileId          String            @map("profile_id") @db.VarChar(40)
+  newEmail           String?           @map("new_email") @db.VarChar(255)
+  tokenHash          String?           @unique @map("token_hash") @db.VarChar(64)
+  status             EmailChangeStatus @default(STARTED)
+  passwordVerifiedAt DateTime?         @map("password_verified_at") @db.Timestamptz(3)
+  expiresAt          DateTime?         @map("expires_at") @db.Timestamptz(3)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  confirmedAt        DateTime?         @map("confirmed_at") @db.Timestamptz(3)
+  profile            Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  devMail            DevMail?
+
+  @@index([profileId, createdAt])
+  @@index([expiresAt])
+  @@map("email_change_requests")
+}
+
+model DevMail {
+  id              String             @id @db.Uuid
+  requestId       String             @unique @map("request_id") @db.Uuid
+  recipient       String             @db.VarChar(255)
+  subject         String             @db.VarChar(255)
+  confirmationUrl String             @map("confirmation_url") @db.Text
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  request         EmailChangeRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@map("dev_mail")
 }

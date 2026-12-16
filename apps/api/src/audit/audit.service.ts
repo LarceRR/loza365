@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { requestContext } from '../common/request-context.js';
 
 @Injectable()
 export class AuditService {
@@ -21,6 +22,7 @@ export class AuditService {
         entity: event.entity,
         entityId: event.entityId,
         outcome: event.outcome,
+        requestId: requestContext.getRequestId(),
         details: event.details ?? {},
       },
     });

@@ -7,6 +7,7 @@ import { KnowledgeService } from '../../knowledge/knowledge.service.js';
 import { OrdersService } from '../../orders/orders.service.js';
 import { PhotosService } from '../../photos/photos.service.js';
 import { HandoffService } from '../../handoff/handoff.service.js';
+import { EmailChangeService } from '../../email-change/email-change.service.js';
 import { defineAssistantTool } from '../assistant.types.js';
 import type { AssistantTool } from '../assistant.types.js';
 
@@ -83,13 +84,14 @@ export class AssistantTools {
     private readonly changes: ChangeRequestsService,
     private readonly photos: PhotosService,
     private readonly handoff: HandoffService,
+    private readonly emailChange: EmailChangeService,
   ) {}
 
   all(): AssistantTool[] {
     return [
       defineAssistantTool({
         name: 'questionnaire',
-        description: 'Ask the customer a clarification question using a native choice card. ALWAYS use this tool instead of asking a clarification question in plain text. Use selectionMode=single when exactly one answer is needed, or multiple when several answers may apply. Generate 2–6 concise, mutually clear options. EVERY option MUST include a short, specific description (one brief sentence, ideally 4–12 words) explaining what this choice does, what the customer will get, or what happens next. Do not merely repeat the option label; make each description distinct and relevant to that option. When choices depend on certificates, orders, or other stored data, call the relevant read tools first and build options only from their returned records; descriptions must identify the actual record or next step without inventing details. Never ask the customer to type an identifier, name, or explanation manually; provide useful choices and a safe “Не уверен(а)” option when appropriate. Do not invent database records.',
+        description: 'Use this tool whenever you need the customer to answer something before you can safely or correctly continue: ask for clarification, request missing information, offer a choice, or confirm the intent of the customer. ALWAYS use this tool instead of putting a question or answer-request in an ordinary assistant message. This rule is semantic: apply it regardless of punctuation or wording; do not rely on the presence of a question mark or keyword matching. Before asking, inspect the full conversation and all previous questionnaire answers. Never repeat a question or request information the customer has already provided or selected. If the intent and required facts are already clear, do not call this tool; proceed with the answer or action. Use selectionMode=single when exactly one answer is needed, or multiple when several answers may apply. Generate 2–6 concise, mutually clear options. EVERY option MUST include a short, specific description (one brief sentence, ideally 4–12 words) explaining what this choice does, what the customer will get, or what happens next. Do not merely repeat the option label; make each description distinct and relevant to that option. When choices depend on certificates, orders, or other stored data, call the relevant read tools first and build options only from their returned records; descriptions must identify the actual record or next step without inventing details. Never ask the customer to type an identifier, name, or explanation manually; provide useful choices and a safe “Не уверен(а)” option when appropriate. Do not invent database records.',
         schema: questionnaireSchema,
         execute: async (_context, input) => {
           const ids = input.options.map((option) => option.id);
@@ -214,7 +216,7 @@ export class AssistantTools {
       defineAssistantTool({
         name: 'get_photo_diagnostics',
         description:
-          'Diagnose all photo and delivery records for a certificate. Use when the customer asks why a photo has not arrived, is missing, or has different statuses across the cabinet and Telegram. The server checks ownership before reading photo records. If facts conflict or delivery status is unknown, the tool creates or reuses a manager ticket and returns its ticket number. Never claim a handoff unless this tool returns a handoff object.',
+          'Diagnose all photo and delivery records for a certificate. Use when the customer asks why a photo has not arrived, is missing, or has different statuses across the cabinet and Telegram. The server checks ownership before reading photo records. Explain the supplied reviewDescription and delivery descriptions in natural Russian; these are the customer-facing status explanations. Never expose internal status codes or promise automatic delivery or a timeline unless the returned descriptions provide that fact. If facts conflict or delivery status is unknown, the tool creates or reuses a manager ticket and returns its ticket number. Never claim a handoff unless this tool returns a handoff object.',
         schema: photoDiagnosticsSchema,
         execute: async (context, { certificateNumber }) => {
           const result = await this.photos.getDiagnostics({
@@ -223,7 +225,7 @@ export class AssistantTools {
             certificateNumber,
           });
           return {
-            data: result,
+            data: toAssistantPhotoDiagnostics(result),
             sources:
               'error' in result
                 ? []
@@ -249,6 +251,12 @@ export class AssistantTools {
             priority: input.priority,
           }),
         }),
+      }),
+      defineAssistantTool({
+        name: 'start_login_email_change',
+        description: 'Start a protected off-chat change of the signed-in account login email. Use only after clarifying that the customer means login email, not delivery or gift recipient email. Never ask for a password or verification code in chat. Returns a protected form URL; do not claim the email has changed.',
+        schema: z.object({}).strict(),
+        execute: async (context) => ({ data: await this.emailChange.start(context.profileId) }),
       }),
       defineAssistantTool({
         name: 'propose_profile_name_change',
@@ -284,4 +292,35 @@ export class AssistantTools {
       }),
     ];
   }
+}
+
+function toAssistantPhotoDiagnostics(
+  result: Awaited<ReturnType<PhotosService['getDiagnostics']>>,
+) {
+  if ('error' in result) return result;
+  return {
+    certificateNumber: result.certificateNumber,
+    currentVine: result.currentVine,
+    photos: result.photos.map((photo) => ({
+      capturedAtMoscow: photo.capturedAtMoscow,
+      reviewDescription: photo.reviewDescription,
+      scheduledPublicationAtMoscow: photo.scheduledPublicationAtMoscow,
+      deliveries: photo.deliveries.map((delivery) => ({
+        channel: delivery.channel === 'CABINET' ? 'личный кабинет' : 'Telegram',
+        description: delivery.description,
+      })),
+    })),
+    telegramConnected: result.telegramConnected,
+    historicalPhotosNotShown: result.historicalPhotosNotShown,
+    handoff: result.handoff
+      ? {
+          created: result.handoff.created,
+          ...('ticketNumber' in result.handoff
+            ? { ticketNumber: result.handoff.ticketNumber }
+            : {}),
+        }
+      : null,
+    hasPhotos: result.hasPhotos,
+    guidance: result.guidance,
+  };
 }

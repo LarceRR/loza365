@@ -11,6 +11,15 @@ import styles from "./page.module.css";
 type Source = { type: "kb" | "db"; ref: string; title: string };
 type SessionUser = { profileId: string; fullName: string; role: "CLIENT" | "MANAGER" };
 
+type TicketMessage = {
+  id?: string;
+  sequence?: string;
+  role: "USER" | "ASSISTANT" | "MANAGER" | "SYSTEM";
+  text: string;
+  sentAt: string;
+  sender?: { fullName: string } | null;
+};
+
 type QueueTicket = {
   id: string;
   number: number;
@@ -24,7 +33,7 @@ type QueueTicket = {
     id: string;
     profileId: string;
     profile: { fullName: string };
-    messages: { role: string; text: string; sentAt: string }[];
+    messages: TicketMessage[];
   };
 };
 
@@ -143,7 +152,7 @@ export default function ManagerPage() {
 
   useEffect(() => {
     if (!authorized || !selectedId) return;
-    void loadTicket(selectedId).catch((reason) => {
+    void Promise.resolve().then(() => loadTicket(selectedId)).catch((reason) => {
       setError(reason instanceof Error ? reason.message : "Не удалось загрузить обращение.");
     });
   }, [authorized, selectedId, loadTicket]);
