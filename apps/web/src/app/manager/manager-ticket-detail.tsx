@@ -5,7 +5,7 @@ import type { FormEvent, KeyboardEvent, RefObject } from "react";
 import { CheckCheck, CheckCircle2, Hand, MessageCircle, Send, UserRound } from "lucide-react";
 import type { TicketDetail } from "./manager.types";
 import {
-  formatClockTime, formatDayLabel, hasUsefulSummary, isSameDay, isUsefulText,
+  formatClockTime, formatDayLabel, formatTicketTitle, hasUsefulSummary, isSameDay, isUsefulText,
   renderMessageText, toFacts,
 } from "./manager-presentation";
 import styles from "./page.module.css";
