@@ -166,6 +166,69 @@ describe('AssistantTools customer-facing data', () => {
     );
   });
 
+  it('answers Telegram connection questions without requesting a certificate or running photo diagnostics', async () => {
+    const getTelegramConnectionStatus = vi.fn().mockResolvedValue({
+      connected: true,
+      statusLabel: 'Telegram-бот подключён к вашему аккаунту.',
+    });
+    const getDiagnostics = vi.fn();
+    const tools = createToolSet({
+      photos: { getTelegramConnectionStatus, getDiagnostics },
+    });
+    const result = await findTool(tools, 'get_telegram_connection_status').execute(
+      context,
+      {},
+    );
+
+    expect(result.data).toEqual({
+      connected: true,
+      statusLabel: 'Telegram-бот подключён к вашему аккаунту.',
+    });
+    expect(getTelegramConnectionStatus).toHaveBeenCalledWith('PROFILE-1');
+    expect(getDiagnostics).not.toHaveBeenCalled();
+  });
+
+  it('preserves the persisted manager handoff notice from photo diagnostics', async () => {
+    const message = {
+      id: 'SYSTEM-MESSAGE-53',
+      sequence: '14',
+      role: 'SYSTEM',
+      text: 'Ваш вопрос передан менеджеру.',
+      sentAt: new Date('2026-12-17T12:00:00.000Z'),
+      meta: { type: 'HANDOFF_CREATED', ticketNumber: 53 },
+    };
+    const getDiagnostics = vi.fn().mockResolvedValue({
+      certificateNumber: 'LZ-TEST-1',
+      currentVine: null,
+      photos: [],
+      telegramConnected: false,
+      historicalPhotosNotShown: false,
+      handoff: {
+        created: true,
+        ticketNumber: 53,
+        status: 'OPEN',
+        assigned: false,
+        message,
+      },
+      hasPhotos: false,
+      guidance: 'Данные требуют проверки менеджером. Обращение сохранено.',
+    });
+    const tools = createToolSet({ photos: { getDiagnostics } });
+    const result = await findTool(tools, 'get_photo_diagnostics').execute(
+      context,
+      { certificateNumber: 'LZ-TEST-1' },
+    );
+
+    expect(result.data).toMatchObject({
+      managerReview: {
+        created: true,
+        status: 'Обращение создано',
+        ticketNumber: 53,
+        message,
+      },
+    });
+  });
+
   it('hides photo diagnostics enum values while preserving verified descriptions', async () => {
     const getDiagnostics = vi.fn().mockResolvedValue({
       certificateNumber: 'LZ-26-7318',

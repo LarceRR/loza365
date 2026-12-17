@@ -86,16 +86,20 @@ export class AssistantTaskProcessor implements OnModuleInit, OnModuleDestroy {
         // Keep the typing bubble visible until the assistant reply is delivered.
         this.realtime.publishMessage(claimedTask.conversationId, completed.message);
         this.realtime.publishTask(claimedTask.conversationId, completed.task);
-      } else if (reply.handoffNotice) {
-        // The handoff transaction already completed this task and persisted the
-        // system bubble. Deliver both using the committed database state.
-        this.realtime.publishMessage(claimedTask.conversationId, reply.handoffNotice);
-        const handedOffTask = await this.conversations.getAssistantTask(
+      } else {
+        // A handoff transaction may complete the task before this worker can
+        // commit its reply. Publish the persisted notice when available, then
+        // always publish the authoritative task state so the client can stop
+        // its typing indicator even when a notice was deduplicated.
+        if (reply.handoffNotice) {
+          this.realtime.publishMessage(claimedTask.conversationId, reply.handoffNotice);
+        }
+        const currentTask = await this.conversations.getAssistantTask(
           claimedTask.profileId,
           claimedTask.id,
         );
-        if (handedOffTask) {
-          this.realtime.publishTask(claimedTask.conversationId, handedOffTask);
+        if (currentTask) {
+          this.realtime.publishTask(claimedTask.conversationId, currentTask);
         }
       }
     } catch (error) {

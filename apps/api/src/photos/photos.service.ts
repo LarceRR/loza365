@@ -20,6 +20,16 @@ export class PhotosService {
     @Inject(APP_ENV) private readonly environment: AppEnvironment,
   ) {}
 
+  async getTelegramConnectionStatus(profileId: string) {
+    const connected = await this.photos.isTelegramConnected(profileId);
+    return {
+      connected,
+      statusLabel: connected
+        ? 'Telegram-бот подключён к вашему аккаунту.'
+        : 'Telegram-бот не подключён к вашему аккаунту.',
+    };
+  }
+
   async getDiagnostics(input: {
     profileId: string;
     conversationId: string;

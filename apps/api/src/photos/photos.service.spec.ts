@@ -11,6 +11,28 @@ describe('PhotosService', () => {
   };
   const environment = { FIXED_NOW: '2026-12-14T12:00:00+03:00' };
 
+  it.each([
+    [true, 'Telegram-бот подключён к вашему аккаунту.'],
+    [false, 'Telegram-бот не подключён к вашему аккаунту.'],
+  ])('reports Telegram connection state without requiring a certificate', async (connected, statusLabel) => {
+    const repository = {
+      isTelegramConnected: vi.fn().mockResolvedValue(connected),
+    };
+    const service = new PhotosService(
+      repository as unknown as PhotosRepository,
+      {} as PolicyService,
+      {} as HandoffService,
+      environment as never,
+    );
+
+    await expect(service.getTelegramConnectionStatus('U1')).resolves.toEqual({
+      connected,
+      statusLabel,
+    });
+    expect(repository.isTelegramConnected).toHaveBeenCalledWith('U1');
+    expect(repository.isTelegramConnected).toHaveBeenCalledOnce();
+  });
+
   it('does not query photo or delivery records for a customer without current ownership', async () => {
     const repository = {
       findCertificateForAccess: vi.fn().mockResolvedValue({

@@ -128,6 +128,20 @@ export class AssistantOrchestrator {
             ? readHandoffNotice(result.data.message)
             : undefined;
         }
+        if (
+          call.name === 'get_photo_diagnostics' &&
+          isRecord(result.data) &&
+          isRecord(result.data.managerReview) &&
+          result.data.managerReview.created === true
+        ) {
+          handoffMessage =
+            'Данные о фотографиях требуют проверки. Обращение передано менеджеру' +
+            (typeof result.data.managerReview.ticketNumber === 'number'
+              ? ` №${result.data.managerReview.ticketNumber}`
+              : '') +
+            '.';
+          handoffNotice = readHandoffNotice(result.data.managerReview.message);
+        }
         for (const source of result.sources?.slice(0, 20) ?? []) {
           if (sources.size >= 20) break;
           sources.set(source.type + ':' + source.ref, source);

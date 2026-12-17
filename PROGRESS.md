@@ -110,3 +110,13 @@ Product requirements: `Loza365 — технический план ИИ-аген
 - Unknown and inaccessible certificates/photos return the same neutral result at the assistant-tool boundary; server-side authorization remains authoritative.
 - Added regression coverage for buyer/owner wording, localized order/certificate/photo data, neutral not-found behavior and the rewritten prompt contract.
 - Final application commit: [`8b23d470`](https://github.com/LarceRR/loza365/commit/8b23d4706c05293eac4107eb969cedd11ab05f1b). Full CI run: [`50048920269`](https://github.com/LarceRR/loza365/actions/runs/50048920269), result **success** (lint, typecheck, unit tests, API E2E, builds and Playwright UI E2E).
+
+
+### 2026-12-17 - Telegram status lookup and photo-diagnostics handoff delivery
+
+- Added an account-level `get_telegram_connection_status` tool. A direct question about Telegram linkage now reads the signed-in profile's active connection and does not require or inspect a certificate.
+- The photo-diagnostics projection now preserves the persisted handoff notice and explicit creation result instead of dropping the system message returned by `HandoffService`.
+- `AssistantOrchestrator` recognizes handoffs created inside `get_photo_diagnostics` and returns the persisted notice immediately rather than making another model call.
+- `AssistantTaskProcessor` now publishes the authoritative task state whenever the normal reply commit returns no row, even when a deduplicated handoff has no new system notice. This prevents a stale client-side PROCESSING state from leaving the typing indicator visible indefinitely.
+- Regression tests cover Telegram connection status without a certificate, photo-tool handoff notice propagation, one-pass orchestration after handoff and terminal task-state publication.
+- Verification pending GitHub Actions for the application commit below.

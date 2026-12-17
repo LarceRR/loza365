@@ -443,6 +443,63 @@ describe('AssistantOrchestrator', () => {
     expect(result).not.toContain('abcdefghijklmnopqrstuvwxyz0123456789');
   });
 
+  it('stops after photo diagnostics creates a manager handoff and returns its persisted notice', async () => {
+    const handoffNotice = {
+      id: 'SYSTEM-MESSAGE-53',
+      sequence: '14',
+      role: 'SYSTEM',
+      text: 'Ваш вопрос передан менеджеру.',
+      sentAt: new Date('2026-12-17T12:00:00.000Z'),
+      meta: { type: 'HANDOFF_CREATED', ticketNumber: 53 },
+    };
+    const llm = {
+      chat: vi.fn().mockResolvedValue({
+        content: null,
+        toolCalls: [{
+          id: 'tool-call-photo-diagnostics',
+          name: 'get_photo_diagnostics',
+          arguments: JSON.stringify({ certificateNumber: 'LZ-26-7310' }),
+        }],
+      }),
+    };
+    const tools = {
+      definitions: vi.fn().mockReturnValue([]),
+      execute: vi.fn().mockResolvedValue({
+        data: {
+          available: true,
+          managerReview: {
+            created: true,
+            status: 'Обращение создано',
+            ticketNumber: 53,
+            message: handoffNotice,
+          },
+        },
+        sources: [],
+      }),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        AssistantOrchestrator,
+        { provide: LLM_PROVIDER, useValue: llm },
+        { provide: ToolRegistry, useValue: tools },
+        { provide: APP_ENV, useValue: { FIXED_NOW: '2026-12-17T12:00:00+03:00' } },
+      ],
+    }).compile();
+
+    const response = await module.get(AssistantOrchestrator).respond(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      [{ role: 'USER', text: 'Почему не пришло фото?' }],
+    );
+
+    expect(response).toEqual({
+      text: 'Данные о фотографиях требуют проверки. Обращение передано менеджеру №53.',
+      sources: [],
+      handoffNotice,
+    });
+    expect(llm.chat).toHaveBeenCalledOnce();
+    await module.close();
+  });
+
   it('returns the persisted handoff notice when create_handoff succeeds', async () => {
     const handoffNotice = {
       id: 'SYSTEM-MESSAGE-51',

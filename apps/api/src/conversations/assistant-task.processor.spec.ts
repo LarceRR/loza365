@@ -168,6 +168,34 @@ describe('AssistantTaskProcessor', () => {
     );
   });
 
+  it('publishes the authoritative task state when another transaction completes it without a new notice', async () => {
+    const completedTask = {
+      id: claimedTask.id,
+      status: 'COMPLETED',
+      attempts: 1,
+      maxAttempts: 3,
+      availableAt: '2026-12-17T12:00:00.000Z',
+      lastErrorCode: null,
+    };
+    const { processor, conversations, realtime, queue } = createProcessor({
+      reply: { text: 'Данные требуют проверки.', sources: [] },
+    });
+    conversations.getAssistantTask
+      .mockResolvedValueOnce({ ...completedTask, status: 'PROCESSING' })
+      .mockResolvedValueOnce(completedTask);
+
+    await processor.processNext();
+
+    expect(queue.completeAssistantTask).toHaveBeenCalledOnce();
+    expect(realtime.publishMessage).not.toHaveBeenCalled();
+    expect(realtime.publishTask).toHaveBeenCalledTimes(2);
+    expect(realtime.publishTask).toHaveBeenLastCalledWith(
+      claimedTask.conversationId,
+      completedTask,
+    );
+    expect(conversations.getAssistantTask).toHaveBeenCalledTimes(2);
+  });
+
   it('publishes the persisted handoff notice and terminal task state after handoff completes the task', async () => {
     const handoffNotice = {
       id: 'SYSTEM-MESSAGE-51',

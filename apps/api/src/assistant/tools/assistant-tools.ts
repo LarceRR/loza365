@@ -259,6 +259,15 @@ export class AssistantTools {
         },
       }),
       defineAssistantTool({
+        name: 'get_telegram_connection_status',
+        description:
+          'Проверить, подключён ли Telegram-бот к аккаунту текущего клиента. Используй для прямых вопросов о подключении Telegram. Сертификат не нужен; не вызывай диагностику фотографий ради проверки подключения.',
+        schema: z.object({}).strict(),
+        execute: async (context) => ({
+          data: await this.photos.getTelegramConnectionStatus(context.profileId),
+        }),
+      }),
+      defineAssistantTool({
         name: 'create_handoff',
         description: 'Создать обращение и передать диалог менеджеру, если клиент просит человека, факты противоречат друг другу или вопрос нельзя безопасно решить автоматически. Указывай только подтверждённые сведения. Сообщай о передаче только при created=true.',
         schema: handoffSchema,
@@ -408,11 +417,15 @@ function toAssistantPhotoDiagnostics(result: PhotoDiagnostics) {
     historicalPhotosNotShown: result.historicalPhotosNotShown,
     managerReview: result.handoff
       ? {
+          created: result.handoff.created,
           status: result.handoff.created
             ? 'Обращение создано'
             : 'Не удалось создать обращение',
           ...('ticketNumber' in result.handoff
             ? { ticketNumber: result.handoff.ticketNumber }
+            : {}),
+          ...('message' in result.handoff
+            ? { message: result.handoff.message }
             : {}),
         }
       : null,

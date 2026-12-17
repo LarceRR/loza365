@@ -26,6 +26,14 @@ describe('buildSystemPrompt', () => {
     expect(prompt).not.toContain('AWAITING_PAYMENT');
   });
 
+  it('routes standalone Telegram connection questions to the account-level tool', () => {
+    const prompt = buildSystemPrompt('2026-12-17T12:00:00+03:00');
+
+    expect(prompt).toContain('подключён ли Telegram к аккаунту');
+    expect(prompt).toContain('get_telegram_connection_status');
+    expect(prompt).toContain('не выбирай его и не вызывай get_photo_diagnostics');
+  });
+
   it('preserves session-based authorization and explicit confirmation requirements', () => {
     const prompt = buildSystemPrompt('2026-12-17T12:00:00+03:00');
 
