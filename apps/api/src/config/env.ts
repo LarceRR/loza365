@@ -25,7 +25,10 @@ const environmentSchema = z.object({
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   OPENROUTER_MODEL: z.string().min(1).default('openai/gpt-4o-mini'),
   REPLICATE_API_TOKEN: z.string().min(1).optional(),
-  REPLICATE_MODEL: z.string().min(1).default('deepseek-ai/deepseek-v3.1'),
+  REPLICATE_MODEL: z
+    .string()
+    .regex(/^[^/\\s]+\\/[^/\\s]+(?::[^/\\s]+)?$/)
+    .default('deepseek-ai/deepseek-v3.1'),
   DEMO_PASSWORD: z.string().min(8).default('loza365-demo-password'),
   FIXED_NOW: z
     .string()

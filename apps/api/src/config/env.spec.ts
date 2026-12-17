@@ -18,6 +18,16 @@ describe('validateEnvironment LLM provider configuration', () => {
     expect(environment.REPLICATE_MODEL).toBe('deepseek-ai/deepseek-v3.1');
   });
 
+  it('rejects Replicate model identifiers outside owner/name format', () => {
+    expect(() =>
+      validateEnvironment({
+        NODE_ENV: 'test',
+        LLM_PROVIDER: 'replicate',
+        REPLICATE_MODEL: 'deepseek-v3.1',
+      }),
+    ).toThrow();
+  });
+
   it('rejects unsupported provider names', () => {
     expect(() =>
       validateEnvironment({

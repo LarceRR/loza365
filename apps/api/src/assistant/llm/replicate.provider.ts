@@ -29,6 +29,7 @@ const TOKENS = {
 } as const;
 
 const logger = new Logger('ReplicateProvider');
+type ReplicateModelIdentifier = `${string}/${string}` | `${string}/${string}:${string}`;
 
 type AssistantToolDefinition = {
   name: string;
@@ -66,7 +67,7 @@ export class ReplicateProvider implements LlmProvider {
     let output = '';
     try {
       const stream = this.getClient(apiToken).stream(
-        this.environment.REPLICATE_MODEL,
+        this.environment.REPLICATE_MODEL as ReplicateModelIdentifier,
         {
           input: {
             prompt: buildDeepSeekPrompt(input.messages, input.tools),
