@@ -154,6 +154,13 @@ export class AssistantOrchestrator {
         if (handoffMessage) break;
       }
 
+      if (handoffMessage) {
+        return {
+          text: handoffMessage,
+          sources: [...sources.values()],
+          ...(handoffNotice ? { handoffNotice } : {}),
+        };
+      }
 
       // The card is already a complete user-facing result. Avoid another provider
       // round trip that could time out after the questionnaire was successfully made.
