@@ -27,7 +27,7 @@ const environmentSchema = z.object({
   REPLICATE_API_TOKEN: z.string().min(1).optional(),
   REPLICATE_MODEL: z
     .string()
-    .regex(/^[^/\\s]+\\/[^/\\s]+(?::[^/\\s]+)?$/)
+    .regex(/^[^/\s]+\/[^/\s]+(?::[^/\s]+)?$/)
     .default('deepseek-ai/deepseek-v3.1'),
   DEMO_PASSWORD: z.string().min(8).default('loza365-demo-password'),
   FIXED_NOW: z
