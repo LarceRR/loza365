@@ -37,6 +37,7 @@ export class HandoffService {
         ticketNumber: result.ticket.number,
         status: result.ticket.status,
         assigned: result.ticket.assignedTo !== null,
+        message: result.message,
       };
     } catch {
       return { created: false, error: 'HANDOFF_UNAVAILABLE' as const };

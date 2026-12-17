@@ -13,7 +13,14 @@ describe('HandoffService', () => {
           priority: 'URGENT',
           assignedTo: 'U8',
         },
-        message: null,
+        message: {
+          id: 'SYSTEM-MESSAGE-51',
+          sequence: '12',
+          role: 'SYSTEM',
+          text: 'Ваш вопрос передан менеджеру.',
+          sentAt: new Date('2026-12-17T09:00:00.000Z'),
+          meta: { type: 'HANDOFF_CREATED', ticketNumber: 51 },
+        },
       }),
     };
     const service = new HandoffService(repository as unknown as HandoffRepository);
@@ -31,6 +38,14 @@ describe('HandoffService', () => {
       ticketNumber: 51,
       status: 'IN_PROGRESS',
       assigned: true,
+      message: {
+        id: 'SYSTEM-MESSAGE-51',
+        sequence: '12',
+        role: 'SYSTEM',
+        text: 'Ваш вопрос передан менеджеру.',
+        sentAt: new Date('2026-12-17T09:00:00.000Z'),
+        meta: { type: 'HANDOFF_CREATED', ticketNumber: 51 },
+      },
     });
   });
 

@@ -167,4 +167,54 @@ describe('AssistantTaskProcessor', () => {
       realtime.publishTask.mock.invocationCallOrder[1],
     );
   });
+
+  it('publishes the persisted handoff notice and terminal task state after handoff completes the task', async () => {
+    const handoffNotice = {
+      id: 'SYSTEM-MESSAGE-51',
+      sequence: '12',
+      role: 'SYSTEM',
+      text: 'Ваш вопрос передан менеджеру.',
+      sentAt: new Date('2026-12-17T09:00:00.000Z'),
+      meta: { type: 'HANDOFF_CREATED', ticketNumber: 51 },
+    };
+    const completedTask = {
+      id: claimedTask.id,
+      status: 'COMPLETED',
+      attempts: 1,
+      maxAttempts: 3,
+      availableAt: '2026-12-17T09:00:00.000Z',
+      lastErrorCode: null,
+    };
+    const reply = {
+      text: 'Обращение передано менеджеру №51.',
+      sources: [],
+      handoffNotice,
+    };
+    const { processor, conversations, realtime, queue } = createProcessor({ reply });
+    conversations.getAssistantTask
+      .mockResolvedValueOnce({
+        ...completedTask,
+        status: 'PROCESSING',
+      })
+      .mockResolvedValueOnce(completedTask);
+
+    await processor.processNext();
+
+    expect(queue.completeAssistantTask).toHaveBeenCalledWith(claimedTask, reply);
+    expect(queue.retryOrFailAssistantTask).not.toHaveBeenCalled();
+    expect(realtime.publishMessage).toHaveBeenCalledOnce();
+    expect(realtime.publishMessage).toHaveBeenCalledWith(
+      claimedTask.conversationId,
+      handoffNotice,
+    );
+    expect(realtime.publishTask).toHaveBeenLastCalledWith(
+      claimedTask.conversationId,
+      completedTask,
+    );
+    expect(conversations.getAssistantTask).toHaveBeenCalledTimes(2);
+    expect(realtime.publishMessage.mock.invocationCallOrder[0]).toBeLessThan(
+      realtime.publishTask.mock.invocationCallOrder[1],
+    );
+  });
+
 });

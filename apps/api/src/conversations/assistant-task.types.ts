@@ -17,6 +17,7 @@ export type AssistantReply = {
   confirmationCard?: unknown;
   questionnaire?: AssistantQuestionnaire;
   actionLink?: { label: string; url: string };
+  handoffNotice?: unknown;
 };
 
 export const assistantTaskStatusSelect = {

@@ -24,6 +24,7 @@ type AssistantResponse = {
   confirmationCard?: AssistantConfirmationCard;
   questionnaire?: AssistantQuestionnaire;
   actionLink?: { label: string; url: string };
+  handoffNotice?: unknown;
 };
 
 @Injectable()
@@ -59,6 +60,7 @@ export class AssistantOrchestrator {
     let questionnaire: AssistantQuestionnaire | undefined;
     let actionLink: { label: string; url: string } | undefined;
     let handoffMessage: string | undefined;
+    let handoffNotice: unknown;
 
     for (let iteration = 0; iteration < MAX_ITERATIONS; iteration += 1) {
       const response = await this.llm.chat({
@@ -118,6 +120,9 @@ export class AssistantOrchestrator {
           handoffMessage = result.data.created === true
             ? `Обращение передано менеджеру${typeof result.data.ticketNumber === 'number' ? ` №${result.data.ticketNumber}` : ''}.`
             : 'Не удалось передать обращение менеджеру сейчас.';
+          handoffNotice = result.data.created === true
+            ? readHandoffNotice(result.data.message)
+            : undefined;
         }
         for (const source of result.sources?.slice(0, 20) ?? []) {
           if (sources.size >= 20) break;
@@ -157,7 +162,11 @@ export class AssistantOrchestrator {
         };
       }
       if (handoffMessage) {
-        return { text: handoffMessage, sources: [...sources.values()] };
+        return {
+          text: handoffMessage,
+          sources: [...sources.values()],
+          ...(handoffNotice ? { handoffNotice } : {}),
+        };
       }
     }
 
@@ -254,6 +263,19 @@ function readConfirmationCard(value: unknown): AssistantConfirmationCard | null 
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function readHandoffNotice(value: unknown): unknown | undefined {
+  if (
+    !isRecord(value) ||
+    value.role !== 'SYSTEM' ||
+    typeof value.id !== 'string' ||
+    typeof value.sequence !== 'string' ||
+    typeof value.text !== 'string'
+  ) {
+    return undefined;
+  }
+  return value;
 }
 
 function logToolCall(toolCallId: string, toolName: string) {

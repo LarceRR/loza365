@@ -399,4 +399,54 @@ describe('AssistantOrchestrator', () => {
     expect(result).not.toContain('abc123');
     expect(result).not.toContain('abcdefghijklmnopqrstuvwxyz0123456789');
   });
+
+  it('returns the persisted handoff notice when create_handoff succeeds', async () => {
+    const handoffNotice = {
+      id: 'SYSTEM-MESSAGE-51',
+      sequence: '12',
+      role: 'SYSTEM',
+      text: 'Ваш вопрос передан менеджеру.',
+      sentAt: new Date('2026-12-17T09:00:00.000Z'),
+      meta: { type: 'HANDOFF_CREATED', ticketNumber: 51 },
+    };
+    const llm = new FakeLlmProvider([{
+      content: null,
+      toolCalls: [{
+        id: 'tool-call-handoff',
+        name: 'create_handoff',
+        arguments: JSON.stringify({
+          summary: 'Проблема с фотографией',
+          verifiedFacts: ['Статус фотографии не совпадает.'],
+          openQuestion: 'Проверить фактическое состояние фотографии.',
+        }),
+      }],
+    }]);
+    const tools = {
+      definitions: vi.fn().mockReturnValue([]),
+      execute: vi.fn().mockResolvedValue({
+        data: { created: true, ticketNumber: 51, message: handoffNotice },
+      }),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        AssistantOrchestrator,
+        { provide: LLM_PROVIDER, useValue: llm },
+        { provide: ToolRegistry, useValue: tools },
+        { provide: APP_ENV, useValue: { FIXED_NOW: '2026-12-17T09:00:00+03:00' } },
+      ],
+    }).compile();
+
+    const response = await module.get(AssistantOrchestrator).respond(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      [{ role: 'USER', text: 'Позовите менеджера.' }],
+    );
+
+    expect(response).toEqual({
+      text: 'Обращение передано менеджеру №51.',
+      sources: [],
+      handoffNotice,
+    });
+    await module.close();
+  });
+
 });
