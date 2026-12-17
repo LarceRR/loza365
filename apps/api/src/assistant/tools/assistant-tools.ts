@@ -59,7 +59,6 @@ const searchKnowledgeSchema = z
 const listCertificatesSchema = z
   .object({
     nameQuery: z.string().max(100).optional(),
-    role: z.enum(['buyer', 'owner']).optional(),
     activated: z.boolean().optional(),
   })
   .strict();
@@ -154,10 +153,6 @@ export class AssistantTools {
           });
           const query = filters.nameQuery?.toLocaleLowerCase('ru-RU');
           const filtered = records.filter((record) => {
-            if (filters.role === 'buyer' && record.role !== 'BUYER')
-              return false;
-            if (filters.role === 'owner' && record.role !== 'OWNER')
-              return false;
             if (
               filters.activated !== undefined &&
               record.activated !== filters.activated
@@ -182,7 +177,7 @@ export class AssistantTools {
       defineAssistantTool({
         name: 'get_order_status',
         description:
-          'Read the status and payment state of an order accessible to the signed-in customer. Use only after the order or certificate has been identified from the conversation or the customer certificate list. The result contains Russian customer-facing labels.',
+          'Проверить статус и оплату заказа, доступного текущему клиенту. Используй после того, как заказ определён по истории или списку сертификатов. Результат содержит готовые русские подписи.',
         schema: orderStatusSchema,
         execute: async (context, lookup) => {
           const result = await this.orders.getStatus(
@@ -217,7 +212,7 @@ export class AssistantTools {
       }),
       defineAssistantTool({
         name: 'get_certificate',
-        description: 'Read details of a certificate accessible to the signed-in customer. Use only a certificate found in the customer certificate list or clearly identified in the conversation. The result contains Russian customer-facing labels. If unavailable, the result intentionally does not distinguish an unknown certificate from one the customer cannot access.',
+        description: 'Получить подробности сертификата, доступного текущему клиенту. Используй запись из списка сертификатов или однозначно указанную в истории. Результат содержит готовые русские подписи. Недоступный сертификат неотличим от несуществующего.',
         schema: certificateSchema,
         execute: async (context, { certificateNumber }) => {
           const result = await this.certificates.getByCode(
@@ -242,7 +237,7 @@ export class AssistantTools {
       defineAssistantTool({
         name: 'get_photo_diagnostics',
         description:
-          'Diagnose photo and delivery records for a certificate. Use only a certificate marked as eligible for photos by list_my_certificates. The server independently checks ownership before reading photo records. The result contains customer-facing Russian descriptions and confirmed times only. If the records conflict or the delivery state is unknown, the service may create or reuse a manager ticket; report that only when the returned result confirms it.',
+          'Проверить наличие фотографий и отдельно состояние доставки в личный кабинет и Telegram. Используй только сертификат, для которого в списке доступна проверка фото. Сервер повторно проверяет право доступа. Результат содержит готовые русские описания и только подтверждённое время. При противоречии или неизвестном состоянии система может создать или использовать существующее обращение; сообщай об этом только по результату.',
         schema: photoDiagnosticsSchema,
         execute: async (context, { certificateNumber }) => {
           const result = await this.photos.getDiagnostics({
@@ -265,7 +260,7 @@ export class AssistantTools {
       }),
       defineAssistantTool({
         name: 'create_handoff',
-        description: 'Create a support ticket and transfer this conversation to a manager when the customer asks for a human, facts conflict, or the issue cannot safely be resolved. Include only facts already verified by tools. Tell the customer it was transferred only when created is true.',
+        description: 'Создать обращение и передать диалог менеджеру, если клиент просит человека, факты противоречат друг другу или вопрос нельзя безопасно решить автоматически. Указывай только подтверждённые сведения. Сообщай о передаче только при created=true.',
         schema: handoffSchema,
         execute: async (context, input) => ({
           data: await this.handoff.requestFromAssistant({
@@ -280,13 +275,13 @@ export class AssistantTools {
       }),
       defineAssistantTool({
         name: 'start_login_email_change',
-        description: 'Start a protected off-chat change of the signed-in account login email. Use only when the customer means login email, not delivery or gift recipient email. Never ask for a password or verification code in chat. Returns a protected form URL; do not claim the email has changed.',
+        description: 'Начать защищённую смену почты для входа в аккаунт. Используй только если речь именно о логине, а не об адресе доставки или контакте получателя подарка. Не запрашивай пароль или код в чате. Возвращает ссылку на защищённую форму; запуск формы не означает, что почта уже изменена.',
         schema: z.object({}).strict(),
         execute: async (context) => ({ data: await this.emailChange.start(context.profileId) }),
       }),
       defineAssistantTool({
         name: 'propose_profile_name_change',
-        description: 'Propose changing the signed-in customer profile full name. This does not change data until the customer confirms the displayed card.',
+        description: 'Подготовить предложение об изменении ФИО текущего профиля. Данные не меняются, пока клиент не подтвердит карточку.',
         schema: profileNameChangeSchema,
         execute: async (context, { newFullName }) => ({
           data: await this.changes.proposeProfileNameChange(context, newFullName),
@@ -294,7 +289,7 @@ export class AssistantTools {
       }),
       defineAssistantTool({
         name: 'propose_certificate_name_change',
-        description: 'Propose changing the name on a certificate owned by the signed-in customer. The customer must confirm the displayed card.',
+        description: 'Подготовить предложение об изменении имени в собственном сертификате клиента. Данные не меняются без подтверждения карточки.',
         schema: certificateNameChangeSchema,
         execute: async (context, { certificateNumber, newName }) => ({
           data: await this.changes.proposeCertificateNameChange(
@@ -306,7 +301,7 @@ export class AssistantTools {
       }),
       defineAssistantTool({
         name: 'propose_gift_recipient_name_change',
-        description: 'Propose changing the recipient name on a gift certificate purchased by the signed-in customer, only before activation. The customer must confirm the displayed card.',
+        description: 'Подготовить предложение об изменении имени получателя подарочного сертификата, купленного текущим клиентом, только до активации подарка. Данные не меняются без подтверждения карточки.',
         schema: certificateNameChangeSchema,
         execute: async (context, { certificateNumber, newName }) => ({
           data: await this.changes.proposeGiftRecipientNameChange(
