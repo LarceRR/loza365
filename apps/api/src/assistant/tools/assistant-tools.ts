@@ -393,7 +393,7 @@ function toAssistantPhotoDiagnostics(result: PhotoDiagnostics) {
     certificateNumber: result.certificateNumber,
     currentVine: result.currentVine,
     photos: result.photos.map((photo) => ({
-      stageLabel: photoStageLabels[photo.stage] ?? 'Фото',
+      stageLabel: photo.stage ? photoStageLabels[photo.stage] ?? 'Фото' : 'Фото',
       capturedAtMoscow: photo.capturedAtMoscow,
       reviewDescription: photo.reviewDescription,
       scheduledPublicationAtMoscow: photo.scheduledPublicationAtMoscow,
