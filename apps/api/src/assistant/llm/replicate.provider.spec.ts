@@ -57,7 +57,7 @@ describe('ReplicateProvider', () => {
       ServiceUnavailableException,
     );
 
-    expect(Replicate).not.toHaveBeenCalled();
+    expect(mocks.constructor).not.toHaveBeenCalled();
     expect(mocks.stream).not.toHaveBeenCalled();
   });
 
