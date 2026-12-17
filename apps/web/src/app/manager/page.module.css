@@ -329,7 +329,7 @@
 }
 .primary,
 .secondary {
-  min-height: 39px;
+  min-height: 34px;
   padding: 0 14px;
   border: 1px solid var(--brand-wine);
   border-radius: 8px;
@@ -636,7 +636,7 @@
   font-weight: 700;
   letter-spacing: -.025em;
 }
-.clientLine { line-height: 1.45; }
+.clientLine { line-height: 1.45; max-width: 500px; }
 .detailActions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
 .closeTicket {
   display: inline-flex;

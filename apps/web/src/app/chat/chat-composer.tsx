@@ -37,7 +37,7 @@ export function ChatComposer({
               maxLength={2_000}
               onChange={(event) => onDraftChange(event.target.value)}
               onKeyDown={onKeyDown}
-              placeholder={conversation?.status === "AI_ACTIVE" ? "Напишите, чем помочь…" : "Напишите сообщение менеджеру…"}
+              placeholder={conversation?.status === "AI_ACTIVE" ? "Расскажите о вашей проблеме" : "Напишите сообщение менеджеру"}
               disabled={loading || sending}
               rows={1}
             />

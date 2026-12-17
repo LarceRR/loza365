@@ -256,7 +256,7 @@ export function ChatMessages({
           ) && (
             <article className={`${styles.message} ${styles.assistantTyping}`} aria-label="Ассистент печатает">
               <div className={styles.messageMeta}>
-                <span className={styles.role}>Ассистент печатает…</span>
+                <span className={styles.role}>Ассистент</span>
               </div>
               <div className={styles.typingDots} role="status" aria-label="Ассистент печатает">
                 <span />
