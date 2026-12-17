@@ -119,4 +119,4 @@ Product requirements: `Loza365 — технический план ИИ-аген
 - `AssistantOrchestrator` recognizes handoffs created inside `get_photo_diagnostics` and returns the persisted notice immediately rather than making another model call.
 - `AssistantTaskProcessor` now publishes the authoritative task state whenever the normal reply commit returns no row, even when a deduplicated handoff has no new system notice. This prevents a stale client-side PROCESSING state from leaving the typing indicator visible indefinitely.
 - Regression tests cover Telegram connection status without a certificate, photo-tool handoff notice propagation, one-pass orchestration after handoff and terminal task-state publication.
-- Verification pending GitHub Actions for the application commit below.
+- Final application commit: [`9db72248`](https://github.com/LarceRR/loza365/commit/9db72248533f322ced553ffaf62124e6c31564f6). Full CI run: [`50052027033`](https://github.com/LarceRR/loza365/actions/runs/50052027033), result **success** (lint, typecheck, unit tests, API E2E, builds and Playwright UI E2E).
