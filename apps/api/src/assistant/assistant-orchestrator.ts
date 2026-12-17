@@ -151,7 +151,9 @@ export class AssistantOrchestrator {
           toolCallId: call.id,
           content: JSON.stringify(result.data),
         });
+        if (handoffMessage) break;
       }
+
 
       // The card is already a complete user-facing result. Avoid another provider
       // round trip that could time out after the questionnaire was successfully made.

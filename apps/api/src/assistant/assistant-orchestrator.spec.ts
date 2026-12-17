@@ -459,6 +459,10 @@ describe('AssistantOrchestrator', () => {
           id: 'tool-call-photo-diagnostics',
           name: 'get_photo_diagnostics',
           arguments: JSON.stringify({ certificateNumber: 'LZ-26-7310' }),
+        }, {
+          id: 'tool-call-after-handoff',
+          name: 'list_my_certificates',
+          arguments: '{}',
         }],
       }),
     };
@@ -497,6 +501,7 @@ describe('AssistantOrchestrator', () => {
       handoffNotice,
     });
     expect(llm.chat).toHaveBeenCalledOnce();
+    expect(tools.execute).toHaveBeenCalledOnce();
     await module.close();
   });
 
