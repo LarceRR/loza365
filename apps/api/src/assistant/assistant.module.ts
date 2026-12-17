@@ -8,8 +8,12 @@ import { OrdersModule } from '../orders/orders.module.js';
 import { PhotosModule } from '../photos/photos.module.js';
 import { HandoffModule } from '../handoff/handoff.module.js';
 import { AssistantOrchestrator } from './assistant-orchestrator.js';
+import { APP_ENV } from '../config/env.js';
+import type { AppEnvironment } from '../config/env.js';
 import { LLM_PROVIDER } from './assistant.types.js';
+import type { LlmProvider } from './assistant.types.js';
 import { OpenRouterProvider } from './llm/openrouter.provider.js';
+import { ReplicateProvider } from './llm/replicate.provider.js';
 import { AssistantTools } from './tools/assistant-tools.js';
 import { ToolRegistry } from './tool-registry.js';
 
@@ -29,7 +33,17 @@ import { ToolRegistry } from './tool-registry.js';
     AssistantTools,
     ToolRegistry,
     OpenRouterProvider,
-    { provide: LLM_PROVIDER, useExisting: OpenRouterProvider },
+    ReplicateProvider,
+    {
+      provide: LLM_PROVIDER,
+      inject: [APP_ENV, OpenRouterProvider, ReplicateProvider],
+      useFactory: (
+        environment: AppEnvironment,
+        openRouter: OpenRouterProvider,
+        replicate: ReplicateProvider,
+      ): LlmProvider =>
+        environment.LLM_PROVIDER === 'replicate' ? replicate : openRouter,
+    },
   ],
   exports: [AssistantOrchestrator, ToolRegistry],
 })

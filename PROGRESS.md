@@ -76,6 +76,14 @@ Product requirements: `Loza365 — технический план ИИ-аген
 - Added `apps/web/e2e/login-profiles.spec.ts` to verify separate role sections, absence of the old header, two-column cards, desktop side-by-side panels, mobile stacking, and no horizontal overflow.
 - Profile selection API and CLIENT/MANAGER redirects are unchanged.
 
+### 2026-12-17 - Replicate LLM provider
+
+- Added `LLM_PROVIDER=openrouter|replicate`; the default remains OpenRouter for existing deployments.
+- Added the official `replicate@1.4.0` JavaScript SDK and a dedicated Nest provider using `replicate.stream()`.
+- The Replicate adapter defaults to `deepseek-ai/deepseek-v3.1`, serializes conversation history and tool results into DeepSeek's native marker format, and maps validated tool calls back into the existing `LlmProvider` contract.
+- Added missing-token, streaming failure, malformed output, unknown-tool, multi-tool, prompt escaping and environment-selector regression tests.
+- Replicate is an explicit provider selection; OpenRouter's existing production restriction is unchanged. No credentials or live provider calls are committed.
+
 ## Final verification
 
 - Full application-code workflow: [`49888450821`](https://github.com/LarceRR/loza365/actions/runs/49888450821), validated application commit `6580c8ab80e7c9192660c6de1ae12dbf0cc1cc6d`, result **success**.

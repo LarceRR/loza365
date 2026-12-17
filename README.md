@@ -43,10 +43,17 @@ sign in. The API exposes `GET /auth/test-profiles`, `POST /auth/fake-login`,
 `GET /auth/me`, `POST /auth/logout`, and the authenticated customer chat at
 `GET /chat/conversation`, `GET /chat/messages`, and `POST /chat/messages`.
 Fake login is disabled in production.
-The customer chat uses the OpenRouter API in non-production environments. Set
-`OPENROUTER_API_KEY` in `.env`; `OPENROUTER_MODEL` defaults to
-`openai/gpt-4o-mini`. Do not send real customer data: OpenRouter is disabled in
-production until an approved provider is configured.
+The customer chat LLM provider is selected with `LLM_PROVIDER` (`openrouter` or
+`replicate`; defaults to `openrouter`). For OpenRouter, set `OPENROUTER_API_KEY`;
+`OPENROUTER_MODEL` defaults to `openai/gpt-4o-mini`. For Replicate, set
+`REPLICATE_API_TOKEN`; `REPLICATE_MODEL` defaults to
+`deepseek-ai/deepseek-v3.1`. The Replicate adapter uses DeepSeek V3.1's native
+prompt and tool-call format, so use a compatible DeepSeek V3.1 model when
+changing that setting. Provider credentials remain on the API server. Chat
+messages and tool context are sent to the selected external provider; do not
+send real customer data or secrets until its data-handling terms have been
+reviewed. OpenRouter remains disabled in production; selecting Replicate is an
+explicit opt-in to that provider.
 
 After `pnpm db:reset`, run the standalone local API security checks with
 `pnpm security:check` while the API is running. The script only contacts

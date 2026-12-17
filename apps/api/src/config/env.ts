@@ -21,8 +21,11 @@ const environmentSchema = z.object({
     ),
   COOKIE_SECRET: z.string().min(32).optional(),
   WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
+  LLM_PROVIDER: z.enum(['openrouter', 'replicate']).default('openrouter'),
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   OPENROUTER_MODEL: z.string().min(1).default('openai/gpt-4o-mini'),
+  REPLICATE_API_TOKEN: z.string().min(1).optional(),
+  REPLICATE_MODEL: z.string().min(1).default('deepseek-ai/deepseek-v3.1'),
   DEMO_PASSWORD: z.string().min(8).default('loza365-demo-password'),
   FIXED_NOW: z
     .string()
