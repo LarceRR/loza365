@@ -8,6 +8,7 @@ import {
 import type { PendingAction, PendingActionStatus, Prisma } from '@prisma/client';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import type { AssistantToolContext } from '../assistant/assistant.types.js';
+import type { ProfileNameChange } from '../profiles/profile-name.js';
 import { APP_ENV } from '../config/env.js';
 import type { AppEnvironment } from '../config/env.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -42,8 +43,8 @@ export class ChangeRequestsService {
     @Inject(APP_ENV) private readonly environment: AppEnvironment,
   ) {}
 
-  proposeProfileNameChange(context: AssistantToolContext, rawName: string) {
-    return this.proposals.proposeProfileNameChange(context, rawName);
+  proposeProfileNameChange(context: AssistantToolContext, change: ProfileNameChange) {
+    return this.proposals.proposeProfileNameChange(context, change);
   }
 
   proposeCertificateNameChange(context: AssistantToolContext, certificateNumber: string, rawName: string) {
