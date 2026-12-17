@@ -355,7 +355,8 @@ function toAssistantCertificateDetails(result: CertificateDetails) {
             'Порядок указания имени уточняется',
         }
       : {}),
-    ...('nameplateStage' in result
+    ...('nameplateStage' in result &&
+    typeof result.nameplateStage === 'string'
       ? {
           nameplateStatusLabel:
             nameplateStageLabels[result.nameplateStage] ??

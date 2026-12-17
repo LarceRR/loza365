@@ -353,8 +353,8 @@ describe('AssistantOrchestrator', () => {
 
     const systemMessage = capturedMessages.find((message) => message.role === 'system');
     const conversation = capturedMessages.map((message) => message.content).join('\n');
-    expect(systemMessage?.content).toContain('ОБЯЗАТЕЛЬНОЕ ПРАВИЛО ДЛЯ ВОПРОСОВ КЛИЕНТУ');
-    expect(systemMessage?.content).toContain('Решение зависит от смысла диалога, а не от знака вопроса');
+    expect(systemMessage?.content).toContain('Если нужно выбрать один из нескольких найденных сертификатов');
+    expect(systemMessage?.content).toContain('Если вариантов нет и требуется свободный ответ клиента');
     expect(conversation).toContain('[delivery_or_gift_email] Почту для доставки или подарка');
     expect(conversation).toContain('продолжай сценарий без повторного уточнения');
     expect(response.text).toBe('Почта для доставки относится к данным заказа, а не к логину.');
@@ -386,6 +386,49 @@ describe('AssistantOrchestrator', () => {
     expect(response.text).toBe(questionText);
     expect(response.questionnaire).toBeUndefined();
     expect(tools.execute).not.toHaveBeenCalled();
+    await module.close();
+  });
+
+  it('localizes legacy role labels in previous assistant messages and final replies', async () => {
+    let capturedMessages: Array<{ role: string; content: string }> = [];
+    const llm = {
+      chat: vi.fn(async (input: { messages: Array<{ role: string; content: string }> }) => {
+        capturedMessages = input.messages;
+        return { content: 'Доступ: BUYER и OWNER.', toolCalls: [] };
+      }),
+    };
+    const tools = {
+      definitions: vi.fn().mockReturnValue([]),
+      execute: vi.fn(),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        AssistantOrchestrator,
+        { provide: LLM_PROVIDER, useValue: llm },
+        { provide: ToolRegistry, useValue: tools },
+        { provide: APP_ENV, useValue: { FIXED_NOW: '2026-12-17T12:00:00+03:00' } },
+      ],
+    }).compile();
+
+    const response = await module.get(AssistantOrchestrator).respond(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      [
+        { role: 'USER', text: 'Покажите мои сертификаты.' },
+        { role: 'ASSISTANT', text: 'Старая подпись: BUYER; OWNER.' },
+        { role: 'MANAGER', text: 'Комментарий менеджера: BUYER; OWNER.' },
+      ],
+    );
+
+    const previousAssistantMessage = capturedMessages.find(
+      (message) => message.content.startsWith('Старая подпись:'),
+    );
+    const managerMessage = capturedMessages.find(
+      (message) => message.content.startsWith('Комментарий менеджера:'),
+    );
+    expect(previousAssistantMessage?.content).toBe('Старая подпись: покупатель; владелец.');
+    expect(managerMessage?.content).toBe('Комментарий менеджера: BUYER; OWNER.');
+    expect(response.text).toBe('Доступ: покупатель и владелец.');
+    expect(response.text).not.toMatch(/\\b(BUYER|OWNER)\\b/);
     await module.close();
   });
 

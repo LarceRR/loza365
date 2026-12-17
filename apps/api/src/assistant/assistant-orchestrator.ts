@@ -52,7 +52,9 @@ export class AssistantOrchestrator {
         role: message.role === 'USER' ? 'user' : 'assistant',
         content: message.questionnaireAnswer
           ? formatQuestionnaireAnswer(message.questionnaireAnswer)
-          : redactSensitiveText(message.text),
+          : message.role === 'ASSISTANT'
+            ? localizeLegacyAssistantLabels(redactSensitiveText(message.text))
+            : redactSensitiveText(message.text),
       })),
     ];
     const sources = new Map<string, AssistantSource>();
@@ -69,7 +71,9 @@ export class AssistantOrchestrator {
       });
 
       if (response.toolCalls.length === 0) {
-        const text = response.content?.trim().slice(0, 4_000);
+        const text = response.content
+          ? localizeLegacyAssistantLabels(response.content.trim()).slice(0, 4_000)
+          : undefined;
         return {
           text:
             text ||
@@ -139,7 +143,9 @@ export class AssistantOrchestrator {
       // round trip that could time out after the questionnaire was successfully made.
       if (questionnaire) {
         return {
-          text: response.content?.trim().slice(0, 4_000) || 'Выберите подходящий вариант в карточке.',
+          text: response.content
+            ? localizeLegacyAssistantLabels(response.content.trim()).slice(0, 4_000)
+            : 'Выберите подходящий вариант в карточке.',
           sources: [...sources.values()],
           questionnaire,
           ...(confirmationCard ? { confirmationCard } : {}),
@@ -182,6 +188,12 @@ export class AssistantOrchestrator {
     };
   }
 
+}
+
+function localizeLegacyAssistantLabels(text: string): string {
+  return text
+    .replace(/\\bBUYER\\b/g, 'покупатель')
+    .replace(/\\bOWNER\\b/g, 'владелец');
 }
 
 function formatQuestionnaireAnswer(answer: AssistantQuestionnaireAnswer): string {
