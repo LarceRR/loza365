@@ -109,4 +109,4 @@ Product requirements: `Loza365 — технический план ИИ-аген
 - Added customer-facing projections for certificate relationships, activation, certificate edit restrictions, order item types and photo stages. Raw internal enum values and authorization error codes are no longer passed to the model for these read tools.
 - Unknown and inaccessible certificates/photos return the same neutral result at the assistant-tool boundary; server-side authorization remains authoritative.
 - Added regression coverage for buyer/owner wording, localized order/certificate/photo data, neutral not-found behavior and the rewritten prompt contract.
-- Verification pending GitHub Actions for the commit below.
+- Final application commit: [`8b23d470`](https://github.com/LarceRR/loza365/commit/8b23d4706c05293eac4107eb969cedd11ab05f1b). Full CI run: [`50048920269`](https://github.com/LarceRR/loza365/actions/runs/50048920269), result **success** (lint, typecheck, unit tests, API E2E, builds and Playwright UI E2E).
