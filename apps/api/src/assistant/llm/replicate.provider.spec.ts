@@ -1,12 +1,17 @@
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
-import Replicate from 'replicate';
 import { validateEnvironment } from '../../config/env.js';
 import { ReplicateProvider } from './replicate.provider.js';
 
-const mocks = vi.hoisted(() => ({ stream: vi.fn() }));
+const mocks = vi.hoisted(() => ({ stream: vi.fn(), constructor: vi.fn() }));
 
 vi.mock('replicate', () => ({
-  default: vi.fn().mockImplementation(() => ({ stream: mocks.stream })),
+  default: class MockReplicate {
+    stream = mocks.stream;
+
+    constructor(options: unknown) {
+      mocks.constructor(options);
+    }
+  },
 }));
 
 const tools = [
@@ -79,7 +84,7 @@ describe('ReplicateProvider', () => {
       toolCalls: [],
     });
 
-    expect(Replicate).toHaveBeenCalledWith({ auth: 'r8_test_replicate_token' });
+    expect(mocks.constructor).toHaveBeenCalledWith({ auth: 'r8_test_replicate_token' });
     expect(mocks.stream).toHaveBeenCalledTimes(1);
     const [model, options] = mocks.stream.mock.calls[0] as [
       string,
