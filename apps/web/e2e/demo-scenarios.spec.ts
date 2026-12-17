@@ -48,26 +48,81 @@ test('demo 2: foreign and unknown certificate codes receive the same neutral ans
   expect(answers[0]).toBe(answers[1]);
 });
 
-test('demo 3: confirmation card submits the action id once and shows the result', async ({ page }) => {
-  await stubSession(page, {
-    id: 'CHAT-U1', status: 'AI_ACTIVE',
-    messages: [message('M1', '1', 'Проверьте изменение и подтвердите его.', { confirmationCard: {
-      actionId, status: 'PENDING', label: 'Имя получателя', oldValue: 'Иля', newValue: 'Илья',
-      pdfReissue: true, expiresAt: '2026-12-14T13:00:00.000Z',
-    } })],
+test('demo 3: confirming a profile-name change refreshes the system message and account menu without reload', async ({ page }) => {
+  let confirmed = false;
+  let confirmCalls = 0;
+  let authReads = 0;
+  let conversationReads = 0;
+  const fullName = () => confirmed
+    ? 'Орлова Анжелика Петровна'
+    : 'Орлова Мария Петровна';
+
+  await page.route(`${api}/auth/me`, (route) => {
+    authReads += 1;
+    return route.fulfill({ json: {
+      user: { profileId: 'U1', fullName: fullName(), role: 'CLIENT' },
+    } });
   });
-  let calls = 0;
+  await page.route(`${api}/chat/conversation`, (route) => {
+    conversationReads += 1;
+    const confirmationCard = {
+      actionId,
+      status: confirmed ? 'CONFIRMED' : 'PENDING',
+      label: 'ФИО профиля',
+      oldValue: 'Орлова Мария Петровна',
+      newValue: 'Орлова Анжелика Петровна',
+      pdfReissue: false,
+      expiresAt: '2026-12-14T13:00:00.000Z',
+      ...(confirmed ? {
+        result: {
+          changed: ['ФИО профиля изменено на «Орлова Анжелика Петровна».'],
+          pending: [],
+          jobId: null,
+        },
+      } : {}),
+    };
+    return route.fulfill({ json: {
+      id: 'CHAT-U1',
+      status: 'AI_ACTIVE',
+      messages: [
+        message('M1', '1', 'Подтвердите изменение ФИО.', { confirmationCard }),
+        ...(confirmed ? [{
+          id: 'SYS-1',
+          sequence: '2',
+          role: 'SYSTEM',
+          text: 'ФИО профиля изменено на «Орлова Анжелика Петровна».',
+          sentAt: now,
+          meta: { changeResult: { changed: ['ФИО профиля изменено на «Орлова Анжелика Петровна».'], pending: [], jobId: null } },
+          assistantTask: null,
+        }] : []),
+      ],
+    } });
+  });
   await page.route(`${api}/actions/${actionId}/confirm`, async (route) => {
-    calls += 1;
+    confirmCalls += 1;
     expect(route.request().method()).toBe('POST');
     expect(route.request().postData()).toBeNull();
-    await route.fulfill({ json: { changed: ['Имя получателя обновлено.'], pending: ['PDF сертификата в обработке.'], jobId: 'job-1' } });
+    confirmed = true;
+    await route.fulfill({ json: {
+      changed: ['ФИО профиля изменено на «Орлова Анжелика Петровна».'],
+      pending: [],
+      jobId: null,
+    } });
   });
+
   await page.goto('/chat');
-  await expect(page.getByText('Иля')).toBeVisible();
+  const accountSummary = page.locator('summary[aria-label="Профиль: Орлова Мария Петровна"]');
+  await expect(accountSummary).toBeVisible();
   await page.getByRole('button', { name: 'Подтвердить' }).click();
-  await expect(page.getByText('Имя получателя обновлено.')).toBeVisible();
-  expect(calls).toBe(1);
+
+  await expect(page.getByRole('note').getByText('ФИО профиля изменено на «Орлова Анжелика Петровна».')).toBeVisible();
+  await expect(page.locator('summary[aria-label="Профиль: Орлова Анжелика Петровна"]')).toBeVisible();
+  await page.locator('summary[aria-label="Профиль: Орлова Анжелика Петровна"]').click();
+  await expect(page.getByText('Орлова Анжелика Петровна', { exact: true })).toBeVisible();
+
+  expect(confirmCalls).toBe(1);
+  expect(authReads).toBeGreaterThanOrEqual(2);
+  expect(conversationReads).toBeGreaterThanOrEqual(2);
 });
 
 test('demo 4: hands off the conversation, manager takes the ticket and replies in the same thread', async ({ page }) => {

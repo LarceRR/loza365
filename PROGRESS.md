@@ -120,3 +120,12 @@ Product requirements: `Loza365 — технический план ИИ-аген
 - `AssistantTaskProcessor` now publishes the authoritative task state whenever the normal reply commit returns no row, even when a deduplicated handoff has no new system notice. This prevents a stale client-side PROCESSING state from leaving the typing indicator visible indefinitely.
 - Regression tests cover Telegram connection status without a certificate, photo-tool handoff notice propagation, one-pass orchestration after handoff and terminal task-state publication.
 - Final application commit: [`9db72248`](https://github.com/LarceRR/loza365/commit/9db72248533f322ced553ffaf62124e6c31564f6). Full CI run: [`50052027033`](https://github.com/LarceRR/loza365/actions/runs/50052027033), result **success** (lint, typecheck, unit tests, API E2E, builds and Playwright UI E2E).
+
+
+### 2026-12-17 - Profile-name intent and immediate change reconciliation
+
+- The model now classifies profile-name requests semantically through a discriminated tool contract: `given_name` changes only the given-name component; `full_name` replaces the complete supplied value. The backend does not infer operation type from user text or word count.
+- The prompt instructs the model to ask for a missing given name when the customer supplies surname and patronymic, to ask about ambiguous partial names, and to use the full-name operation only when the complete name is known.
+- Profile-domain application preserves the existing surname and patronymic for an explicit given-name operation. It rejects an unrecognizable stored format rather than overwriting unknown components. Authorization, revision checks, idempotency and confirmation remain unchanged.
+- After confirmation or cancellation, the chat performs one read-after-write reconciliation of `/auth/me` and `/chat/conversation`. The persisted system message and profile name therefore appear in the existing UI without a manual page reload or periodic polling.
+- Added domain, proposal-service, tool-contract, prompt and Playwright regression tests, including immediate system-message rendering and account-menu refresh.

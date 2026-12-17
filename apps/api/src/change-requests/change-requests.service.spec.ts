@@ -82,7 +82,7 @@ describe('ChangeRequestsService', () => {
     const { service, repository, profiles, audit } = createService();
     const result = await service.proposeProfileNameChange(
       { profileId: 'U1', conversationId: 'CHAT-1' },
-      '  Пётр   Петров  ',
+      { scope: 'full_name', fullName: '  Пётр   Петров  ' },
     );
 
     expect(result).toMatchObject({
@@ -117,6 +117,89 @@ describe('ChangeRequestsService', () => {
     expect(profiles.findById).toHaveBeenCalledWith('U1');
   });
 
+  it('changes only the given name while preserving the other stored profile-name parts', async () => {
+    const { service, repository, profiles } = createService();
+    profiles.findById.mockResolvedValue({
+      id: 'U1',
+      fullName: 'Орлова Мария Петровна',
+      role: 'CLIENT',
+      revision: 4,
+    });
+
+    const result = await service.proposeProfileNameChange(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      { scope: 'given_name', givenName: 'Анжелика' },
+    );
+
+    expect(result).toMatchObject({
+      status: 'confirmation_required',
+      diff: {
+        oldValue: 'Орлова Мария Петровна',
+        newValue: 'Орлова Анжелика Петровна',
+      },
+    });
+    expect(repository.createPending).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        oldValue: 'Орлова Мария Петровна',
+        newValue: 'Орлова Анжелика Петровна',
+        expectedVersion: 4,
+      }),
+    );
+  });
+
+  it('replaces the full profile name only for the explicit full-name operation', async () => {
+    const { service, repository, profiles } = createService();
+    profiles.findById.mockResolvedValue({
+      id: 'U1',
+      fullName: 'Орлова Мария Петровна',
+      role: 'CLIENT',
+      revision: 4,
+    });
+
+    const result = await service.proposeProfileNameChange(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      { scope: 'full_name', fullName: 'Соколова Анжелика Игоревна' },
+    );
+
+    expect(result).toMatchObject({
+      status: 'confirmation_required',
+      diff: {
+        oldValue: 'Орлова Мария Петровна',
+        newValue: 'Соколова Анжелика Игоревна',
+      },
+    });
+    expect(repository.createPending).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        oldValue: 'Орлова Мария Петровна',
+        newValue: 'Соколова Анжелика Игоревна',
+      }),
+    );
+  });
+
+  it('does not create a proposal if the stored profile-name format is ambiguous', async () => {
+    const { service, repository, profiles } = createService();
+    profiles.findById.mockResolvedValue({
+      id: 'U1',
+      fullName: 'Мария',
+      role: 'CLIENT',
+      revision: 4,
+    });
+
+    const result = await service.proposeProfileNameChange(
+      { profileId: 'U1', conversationId: 'CHAT-1' },
+      { scope: 'given_name', givenName: 'Анжелика' },
+    );
+
+    expect(result).toMatchObject({
+      status: 'rejected',
+      code: 'PROFILE_NAME_UNRECOGNIZED',
+    });
+    expect(repository.transaction).not.toHaveBeenCalled();
+    expect(repository.createPending).not.toHaveBeenCalled();
+  });
+
   it('reuses the same change proposal when an assistant task is retried', async () => {
     const existing = {
       id: '00000000-0000-4000-8000-000000000001',
@@ -140,7 +223,7 @@ describe('ChangeRequestsService', () => {
         conversationId: 'CHAT-1',
         assistantTaskId: '00000000-0000-4000-8000-000000000002',
       },
-      'Пётр Петров',
+      { scope: 'full_name', fullName: 'Пётр Петров' },
     );
 
     expect(result).toMatchObject({
@@ -162,7 +245,7 @@ describe('ChangeRequestsService', () => {
 
     await service.proposeProfileNameChange(
       { profileId: 'U1', conversationId: 'CHAT-1' },
-      'Пётр Петров',
+      { scope: 'full_name', fullName: 'Пётр Петров' },
     );
 
     expect(repository.updateConfirmationCard).toHaveBeenCalledWith(
@@ -181,7 +264,7 @@ describe('ChangeRequestsService', () => {
     const { service, repository } = createService();
     const result = await service.proposeProfileNameChange(
       { profileId: 'U1', conversationId: 'CHAT-1' },
-      'Иван 123',
+      { scope: 'given_name', givenName: 'Иван 123' },
     );
 
     expect(result).toMatchObject({ status: 'rejected', code: 'INVALID_NAME' });

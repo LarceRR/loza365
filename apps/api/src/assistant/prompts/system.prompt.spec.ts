@@ -43,6 +43,16 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('Не говори, что данные изменены');
   });
 
+  it('delegates profile-name intent classification to the model and requires clarification for incomplete names', () => {
+    const prompt = buildSystemPrompt('2026-12-17T12:00:00+03:00');
+
+    expect(prompt).toContain('Это решение принимает модель');
+    expect(prompt).toContain('scope=given_name');
+    expect(prompt).toContain('scope=full_name');
+    expect(prompt).toContain('фамилию и отчество, но не назвал имя');
+    expect(prompt).toContain('Не считай любое сочетание из двух слов полным ФИО');
+  });
+
   it('uses questionnaires for real choices without forcing cards for free-text answers', () => {
     const prompt = buildSystemPrompt('2026-12-17T12:00:00+03:00');
 

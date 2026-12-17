@@ -269,6 +269,12 @@ export function useChatWorkspace() {
         });
       messagesRef.current = update(messagesRef.current);
       setConversation((current) => current ? { ...current, messages: update(current.messages) } : current);
+
+      try {
+        await loadConversation();
+      } catch {
+        setError('Изменение обработано, но не удалось обновить профиль и переписку. Проверьте соединение и повторите обновление страницы.');
+      }
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "Не удалось выполнить действие.");
     } finally {

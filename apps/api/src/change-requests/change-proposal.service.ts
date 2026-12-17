@@ -8,6 +8,11 @@ import { CertificatesService } from '../certificates/certificates.service.js';
 import { PolicyService } from '../policy/policy.service.js';
 import { ProfilesService } from '../profiles/profiles.service.js';
 import { ChangeRequestsRepository } from './change-requests.repository.js';
+import { normalizePersonName } from '../common/person-name.js';
+import { resolveProfileNameChange } from '../profiles/profile-name.js';
+import type { ProfileNameChange } from '../profiles/profile-name.js';
+
+export { normalizePersonName } from '../common/person-name.js';
 
 const ACTION_TTL_MS = 10 * 60 * 1_000;
 
@@ -33,10 +38,10 @@ export class ChangeProposalService {
     @Inject(APP_ENV) private readonly environment: AppEnvironment,
   ) {}
 
-  async proposeProfileNameChange(context: AssistantToolContext, rawName: string) {
-    const newValue = normalizePersonName(rawName);
-    if (!newValue) return rejected('INVALID_NAME', invalidNameMessage());
-
+  async proposeProfileNameChange(
+    context: AssistantToolContext,
+    change: ProfileNameChange,
+  ) {
     const profile = await this.profiles.findById(context.profileId);
     if (!profile) {
       return rejected('NOT_FOUND_OR_FORBIDDEN', 'Не удалось проверить профиль для изменения.');
@@ -48,6 +53,18 @@ export class ChangeProposalService {
     if (!decision.allowed) {
       return rejected('NOT_ALLOWED', 'Изменить ФИО можно только в собственном клиентском профиле.');
     }
+
+    const resolution = resolveProfileNameChange(profile.fullName, change);
+    if (resolution.status === 'rejected') {
+      return resolution.reason === 'INVALID_NAME'
+        ? rejected('INVALID_NAME', invalidNameMessage())
+        : rejected(
+            'PROFILE_NAME_UNRECOGNIZED',
+            'Не удалось безопасно определить части ФИО в текущей записи. Уточните полное ФИО, чтобы ничего не изменить случайно.',
+          );
+    }
+
+    const newValue = resolution.fullName;
     if (profile.fullName === newValue) {
       return rejected('NO_CHANGE', 'Новое ФИО совпадает с текущим. Изменения не требуются.');
     }
@@ -233,18 +250,6 @@ export class ChangeProposalService {
       },
     };
   }
-}
-
-export function normalizePersonName(value: string): string | null {
-  const normalized = value.trim().replace(/\s+/gu, ' ');
-  if (
-    normalized.length < 2 ||
-    normalized.length > 100 ||
-    !/^[\p{L}]+(?:[ '\u2019-][\p{L}]+)*$/u.test(normalized)
-  ) {
-    return null;
-  }
-  return normalized;
 }
 
 function rejected(code: string, message: string) {

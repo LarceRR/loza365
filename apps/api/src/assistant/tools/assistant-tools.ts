@@ -84,9 +84,16 @@ const handoffSchema = z.object({
   openQuestion: z.string().trim().min(5).max(500),
   priority: z.enum(['NORMAL', 'URGENT']).optional(),
 }).strict();
-const profileNameChangeSchema = z
-  .object({ newFullName: z.string().min(2).max(100) })
-  .strict();
+const profileNameChangeSchema = z.discriminatedUnion('scope', [
+  z.object({
+    scope: z.literal('given_name'),
+    givenName: z.string().trim().min(2).max(100),
+  }).strict(),
+  z.object({
+    scope: z.literal('full_name'),
+    fullName: z.string().trim().min(2).max(100),
+  }).strict(),
+]);
 const certificateNameChangeSchema = z
   .object({
     certificateNumber: z.string().trim().min(1).max(50),
@@ -290,10 +297,10 @@ export class AssistantTools {
       }),
       defineAssistantTool({
         name: 'propose_profile_name_change',
-        description: 'Подготовить предложение об изменении ФИО текущего профиля. Данные не меняются, пока клиент не подтвердит карточку.',
+        description: 'Подготовить предложение об изменении имени текущего профиля. Самостоятельно определи по смыслу просьбы, какую операцию выбрал клиент: scope=given_name и givenName — изменить только имя, сохранив фамилию и отчество; scope=full_name и fullName — заменить полное ФИО. Если клиент указал фамилию и отчество, но не имя, или передал неполные/неоднозначные части ФИО, НЕ вызывай инструмент: сначала спроси недостающую часть. Не определяй операцию только по количеству слов, не дополняй ФИО от себя. Значение имени передавай в именительном падеже. Данные не меняются без подтверждения карточки.',
         schema: profileNameChangeSchema,
-        execute: async (context, { newFullName }) => ({
-          data: await this.changes.proposeProfileNameChange(context, newFullName),
+        execute: async (context, change) => ({
+          data: await this.changes.proposeProfileNameChange(context, change),
         }),
       }),
       defineAssistantTool({

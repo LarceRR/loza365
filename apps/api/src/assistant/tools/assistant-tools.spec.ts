@@ -11,12 +11,13 @@ function createToolSet(overrides: {
   certificates?: Record<string, unknown>;
   orders?: Record<string, unknown>;
   photos?: Record<string, unknown>;
+  changes?: Record<string, unknown>;
 } = {}) {
   const assistantTools = new AssistantTools(
     {} as KnowledgeService,
     (overrides.certificates ?? {}) as unknown as CertificatesService,
     (overrides.orders ?? {}) as unknown as OrdersService,
-    {} as ChangeRequestsService,
+    (overrides.changes ?? {}) as unknown as ChangeRequestsService,
     (overrides.photos ?? {}) as unknown as PhotosService,
     {} as HandoffService,
     {} as EmailChangeService,
@@ -36,6 +37,48 @@ function findTool(
 const context = { profileId: 'PROFILE-1', conversationId: 'CHAT-1' };
 
 describe('AssistantTools customer-facing data', () => {
+  it('exposes typed given-name and full-name operations for the model to choose', async () => {
+    const proposeProfileNameChange = vi.fn().mockResolvedValue({
+      status: 'confirmation_required',
+      diff: {
+        oldValue: 'Орлова Мария Петровна',
+        newValue: 'Орлова Анжелика Петровна',
+      },
+    });
+    const tool = findTool(
+      createToolSet({ changes: { proposeProfileNameChange } }),
+      'propose_profile_name_change',
+    );
+
+    expect(tool.description).toContain('Самостоятельно определи по смыслу просьбы');
+    expect(tool.schema.safeParse({
+      scope: 'given_name',
+      givenName: 'Анжелика',
+    }).success).toBe(true);
+    expect(tool.schema.safeParse({
+      scope: 'full_name',
+      fullName: 'Соколова Анжелика Игоревна',
+    }).success).toBe(true);
+    expect(tool.schema.safeParse({
+      scope: 'full_name',
+      givenName: 'Анжелика',
+    }).success).toBe(false);
+
+    await expect(tool.execute(context, {
+      scope: 'given_name',
+      givenName: 'Анжелика',
+    })).resolves.toMatchObject({
+      data: {
+        status: 'confirmation_required',
+        diff: { newValue: 'Орлова Анжелика Петровна' },
+      },
+    });
+    expect(proposeProfileNameChange).toHaveBeenCalledWith(context, {
+      scope: 'given_name',
+      givenName: 'Анжелика',
+    });
+  });
+
   it('localizes certificate relationships and does not expose internal role values', async () => {
     const listForProfile = vi.fn().mockResolvedValue([
       {
