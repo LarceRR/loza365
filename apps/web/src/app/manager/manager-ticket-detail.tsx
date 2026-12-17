@@ -43,8 +43,9 @@ export function ManagerTicketDetail({
 
   useEffect(() => {
     if (!activeMessageId) return;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     messageElementsRef.current.get(activeMessageId)?.scrollIntoView({
-      behavior: "smooth",
+      behavior: prefersReducedMotion ? "auto" : "smooth",
       block: "center",
     });
   }, [activeMessageId]);
