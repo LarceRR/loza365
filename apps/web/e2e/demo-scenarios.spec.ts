@@ -118,7 +118,7 @@ test('demo 3: confirming a profile-name change refreshes the system message and 
   await expect(page.getByRole('note').getByText('ФИО профиля изменено на «Орлова Анжелика Петровна».')).toBeVisible();
   await expect(page.locator('summary[aria-label="Профиль: Орлова Анжелика Петровна"]')).toBeVisible();
   await page.locator('summary[aria-label="Профиль: Орлова Анжелика Петровна"]').click();
-  await expect(page.getByText('Орлова Анжелика Петровна', { exact: true })).toBeVisible();
+  await expect(page.locator('details').getByText('Орлова Анжелика Петровна', { exact: true })).toBeVisible();
 
   expect(confirmCalls).toBe(1);
   expect(authReads).toBeGreaterThanOrEqual(2);
