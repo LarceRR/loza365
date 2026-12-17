@@ -37,9 +37,35 @@ test("login separates clients and managers into two flex profile panels", async 
 
   const firstClient = await clientList.getByRole("button").nth(0).boundingBox();
   const secondClient = await clientList.getByRole("button").nth(1).boundingBox();
+  const firstManager = await managerList.getByRole("button").nth(0).boundingBox();
+  const secondManager = await managerList.getByRole("button").nth(1).boundingBox();
+  const clientPanelBox = await clientPanel.boundingBox();
+  const managerPanelBox = await managerPanel.boundingBox();
 
   expect(firstClient).not.toBeNull();
   expect(secondClient).not.toBeNull();
+  expect(firstManager).not.toBeNull();
+  expect(secondManager).not.toBeNull();
+  expect(clientPanelBox).not.toBeNull();
+  expect(managerPanelBox).not.toBeNull();
+
+  // Profile buttons form two columns and wrap into additional rows.
   expect(Math.abs((firstClient?.y ?? 0) - (secondClient?.y ?? 0))).toBeLessThan(1);
   expect((firstClient?.x ?? 0)).toBeLessThan(secondClient?.x ?? 0);
+  expect(Math.abs((firstManager?.y ?? 0) - (secondManager?.y ?? 0))).toBeLessThan(1);
+  expect((firstManager?.x ?? 0)).toBeLessThan(secondManager?.x ?? 0);
+
+  // The client panel is on the left and the manager panel is on the right.
+  expect(Math.abs((clientPanelBox?.y ?? 0) - (managerPanelBox?.y ?? 0))).toBeLessThan(1);
+  expect((clientPanelBox?.x ?? 0)).toBeLessThan(managerPanelBox?.x ?? 0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileClientBox = await clientPanel.boundingBox();
+  const mobileManagerBox = await managerPanel.boundingBox();
+  const bodyWidth = await page.locator("body").evaluate((element) => element.scrollWidth);
+
+  expect(mobileClientBox).not.toBeNull();
+  expect(mobileManagerBox).not.toBeNull();
+  expect((mobileManagerBox?.y ?? 0)).toBeGreaterThan(mobileClientBox?.y ?? 0);
+  expect(bodyWidth).toBeLessThanOrEqual(390);
 });
