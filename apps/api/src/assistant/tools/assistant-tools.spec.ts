@@ -83,7 +83,7 @@ describe('AssistantTools customer-facing data', () => {
       }),
     ]);
     const serialized = JSON.stringify(result.data);
-    expect(serialized).not.toMatch(/\\bBUYER\\b|\\bOWNER\\b/);
+    expect(serialized).not.toMatch(/\bBUYER\b|\bOWNER\b/);
     expect(serialized).not.toContain('"role"');
     expect(listForProfile).toHaveBeenCalledWith({
       profileId: 'PROFILE-1',
@@ -117,7 +117,7 @@ describe('AssistantTools customer-facing data', () => {
       nameChangeGuidance: 'Табличка с именем уже изготовлена. Для изменения обратитесь к менеджеру.',
     });
     expect(JSON.stringify(result.data)).not.toMatch(
-      /\\b(ACTIVE|NAMED|MADE|PLATE_MADE)\\b/,
+      /\b(ACTIVE|NAMED|MADE|PLATE_MADE)\b/,
     );
   });
 
@@ -162,7 +162,7 @@ describe('AssistantTools customer-facing data', () => {
       ],
     });
     expect(JSON.stringify(result.data)).not.toMatch(
-      /\\b(COMPLETED|PAID|GIFT)\\b/,
+      /\b(COMPLETED|PAID|GIFT)\b/,
     );
   });
 
@@ -225,7 +225,7 @@ describe('AssistantTools customer-facing data', () => {
       guidance: null,
     });
     expect(JSON.stringify(result.data)).not.toMatch(
-      /\\b(VINEYARD|APPROVED|CABINET|VISIBLE)\\b/,
+      /\b(VINEYARD|APPROVED|CABINET|VISIBLE)\b/,
     );
   });
 

@@ -104,11 +104,11 @@ const sections = [
 - Не выдумывай приветствия в середине диалога, не повторяй всю историю и не заканчивай каждый ответ шаблонным «Чем ещё помочь?».
 </final_answer>`,
 
-  `<runtime_context>
-Дата и время тестового стенда: ${fixedNow}. При сообщении времени повторной отправки используй только дату и время, подтверждённые инструментом; часовой пояс — Москва.
-</runtime_context>`,
 ];
 
 export function buildSystemPrompt(fixedNow: string): string {
-  return sections.join('\\n\\n');
+  const runtimeContext = `<runtime_context>
+Дата и время тестового стенда: ${fixedNow}. При сообщении времени повторной отправки используй только дату и время, подтверждённые инструментом; часовой пояс — Москва.
+</runtime_context>`;
+  return [...sections, runtimeContext].join('\n\n');
 }

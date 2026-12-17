@@ -32,7 +32,7 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('определяется авторизованной сессией');
     expect(prompt).toContain('Сертификат чужой или не существует');
     expect(prompt).toContain('Карточка предложения — это ещё не изменение');
-    expect(prompt).toContain('не говори, что данные изменены');
+    expect(prompt).toContain('Не говори, что данные изменены');
   });
 
   it('uses questionnaires for real choices without forcing cards for free-text answers', () => {
