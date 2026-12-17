@@ -171,6 +171,59 @@
   color: var(--brand-muted);
   font-size: 11px;
 }
+.messageSearch {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 22px;
+  border-bottom: 1px solid var(--brand-border-soft);
+  color: var(--brand-muted);
+}
+.messageSearchInput {
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 8px 10px;
+  border: 1px solid var(--brand-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: 12px;
+}
+.messageSearchInput:focus {
+  border-color: var(--brand-wine);
+  outline: 2px solid rgb(121 54 62 / 12%);
+}
+.searchResultCount {
+  flex: 0 0 auto;
+  color: var(--brand-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.messageSearchButton {
+  display: inline-flex;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--brand-border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--brand-wine);
+  cursor: pointer;
+}
+.messageSearchButton:disabled {
+  cursor: not-allowed;
+  opacity: .4;
+}
+.messageSearchButton:focus-visible {
+  outline: 2px solid var(--brand-wine);
+  outline-offset: 2px;
+}
 .status {
   padding: 7px 9px;
   border-radius: 7px;
@@ -220,6 +273,15 @@
   gap: 10px;
   overflow-y: auto;
   padding: 18px 22px;
+}
+.messageMatch {
+  outline: 1px solid #dcb6bb;
+  outline-offset: 2px;
+}
+.activeMessageMatch {
+  outline: 2px solid var(--brand-wine);
+  outline-offset: 2px;
+  box-shadow: 0 4px 16px rgb(75 42 39 / 10%);
 }
 .message {
   width: fit-content;
@@ -675,6 +737,8 @@
 @media(max-width:520px) {
   .detailHeader { flex-direction: column; }
   .detailActions { width: 100%; justify-content: space-between; }
+  .messageSearch { flex-wrap: wrap; padding-inline: 14px; }
+  .messageSearchInput { flex-basis: calc(100% - 32px); }
   .quickReplies { padding-inline: 14px; }
 }
 

@@ -44,6 +44,8 @@ export type ChatMessage = {
     questionnaireAnswer?: QuestionnaireAnswer;
     proactive?: boolean;
     deliveryStatus?: "FAILED";
+    type?: string;
+    ticketNumber?: number;
   } | null;
   assistantTask?: AssistantTask | null;
 };

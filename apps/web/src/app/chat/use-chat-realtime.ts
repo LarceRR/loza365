@@ -33,7 +33,15 @@ export function useChatRealtime({
     });
 
     const onMessage = (event: { conversationId: string; message: ChatMessage }) => {
-      if (event.conversationId === conversationId) applyMessages([event.message]);
+      if (event.conversationId !== conversationId) return;
+      applyMessages([event.message]);
+      if (
+        event.message.role === "SYSTEM" &&
+        (event.message.meta?.type === "HANDOFF_CREATED" ||
+          event.message.meta?.type === "HANDOFF_REUSED")
+      ) {
+        void loadConversation().catch(() => undefined);
+      }
     };
     const onTask = (event: { conversationId: string; task: AssistantTask }) => {
       if (event.conversationId === conversationId) applyTaskUpdate(event.task);

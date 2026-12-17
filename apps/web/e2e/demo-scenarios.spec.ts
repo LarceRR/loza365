@@ -85,8 +85,10 @@ test('demo 4: hands off the conversation, manager takes the ticket and replies i
       id: 'CHAT-U4', profileId: 'U4', profile: { fullName: 'Клиент U4' },
       status: handedOff ? 'MANAGER_ACTIVE' : 'AI_ACTIVE',
       messages: [
-        { id: 'm1', sequence: '1', role: 'USER', text: 'Почему фото не пришло?', sentAt: now, sender: null },
-        ...(managerReplied ? [{ id: 'm2', sequence: '2', role: 'MANAGER', text: 'Проверили фотографию. Коллеги уточнят статус и ответят здесь.', sentAt: now, sender: { fullName: 'Менеджер U12' } }] : []),
+        { id: 'm1', sequence: '1', role: 'USER', text: 'Почему фото не пришло?', sentAt: now, sender: null, meta: null },
+        { id: 'm2', sequence: '2', role: 'SYSTEM', text: 'Ваш вопрос передан менеджеру. История переписки уже приложена к обращению.', sentAt: now, sender: null, meta: { type: 'HANDOFF_CREATED' } },
+        { id: 'm3', sequence: '3', role: 'ASSISTANT', text: 'Проверим фото и отправку.', sentAt: now, sender: null, meta: null },
+        ...(managerReplied ? [{ id: 'm4', sequence: '4', role: 'MANAGER', text: 'Проверили фотографию. Коллеги уточнят статус и ответят здесь.', sentAt: now, sender: { fullName: 'Менеджер U12' }, meta: null }] : []),
       ],
     },
   });
@@ -119,7 +121,19 @@ test('demo 4: hands off the conversation, manager takes the ticket and replies i
   await page.goto('/manager');
   await expect(page.getByRole('heading', { name: 'Обращения' })).toBeVisible();
   await page.getByRole('button', { name: /Проверить противоречивый статус фотографии/ }).click();
-  await page.getByRole('button', { name: /Взять в работу/ }).click();
+  const detailHeader = page.getByTestId('manager-detail-header');
+  await expect(detailHeader.getByRole('button', { name: 'Взять в работу' })).toBeVisible();
+
+  const messageSearch = page.getByRole('searchbox', { name: 'Поиск по сообщениям' });
+  await messageSearch.fill('фото');
+  await expect(page.getByText('1 из 2')).toBeVisible();
+  await page.getByRole('button', { name: 'Следующее совпадение' }).click();
+  await expect(page.getByText('2 из 2')).toBeVisible();
+  await expect(page.locator('[data-search-match="active"]')).toHaveCount(1);
+  await messageSearch.fill('совпадение которого нет');
+  await expect(page.getByText('Нет совпадений')).toBeVisible();
+
+  await detailHeader.getByRole('button', { name: 'Взять в работу' }).click();
   await expect(page.getByRole('combobox', { name: 'Статус обращения' })).toHaveValue('IN_PROGRESS');
   await page.getByRole('textbox', { name: 'Ответить клиенту' }).fill('Проверили фотографию. Коллеги уточнят статус и ответят здесь.');
   await page.getByRole('button', { name: 'Отправить сообщение' }).click();

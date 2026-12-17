@@ -20,6 +20,7 @@
     "db:reset": "pnpm --filter @loza365/api reset:db",
     "typecheck": "pnpm --filter @loza365/api exec tsc --noEmit && pnpm --filter @loza365/web exec tsc --noEmit",
     "test:llm": "pnpm --filter @loza365/api test:llm",
-    "test:e2e:ui": "pnpm --filter @loza365/web test:e2e:ui"
+    "test:e2e:ui": "pnpm --filter @loza365/web test:e2e:ui",
+    "format": "pnpm --filter @loza365/api exec prettier ../../ --ignore-path ../../.prettierignore"
   }
 }
