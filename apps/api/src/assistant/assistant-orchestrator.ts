@@ -265,7 +265,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function readHandoffNotice(value: unknown): unknown | undefined {
+function readHandoffNotice(value: unknown): Record<string, unknown> | undefined {
   if (
     !isRecord(value) ||
     value.role !== 'SYSTEM' ||

@@ -46,6 +46,7 @@ export default function ManagerPage() {
           onSelectTicket={setSelectedId}
         />
         <ManagerTicketDetail
+          key={detail?.id ?? "empty"}
           detail={detail}
           managerId={managerId}
           messagesEndRef={messagesEndRef}

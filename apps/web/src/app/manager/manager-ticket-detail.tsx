@@ -42,12 +42,6 @@ export function ManagerTicketDetail({
   const activeMessageId = matchedMessages[selectedMatchIndex]?.id ?? null;
 
   useEffect(() => {
-    setMessageQuery("");
-    setActiveMatchIndex(0);
-    messageElementsRef.current.clear();
-  }, [detail?.id]);
-
-  useEffect(() => {
     if (!activeMessageId) return;
     messageElementsRef.current.get(activeMessageId)?.scrollIntoView({
       behavior: "smooth",
