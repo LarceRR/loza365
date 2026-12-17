@@ -30,7 +30,7 @@ describe('buildSystemPrompt', () => {
     const prompt = buildSystemPrompt('2026-12-17T12:00:00+03:00');
 
     expect(prompt).toContain('определяется авторизованной сессией');
-    expect(prompt).toContain('Сертификат чужой или не существует');
+    expect(prompt).toContain('Если сертификат чужой или не существует');
     expect(prompt).toContain('Карточка предложения — это ещё не изменение');
     expect(prompt).toContain('Не говори, что данные изменены');
   });

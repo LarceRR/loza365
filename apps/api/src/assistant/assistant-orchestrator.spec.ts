@@ -394,7 +394,7 @@ describe('AssistantOrchestrator', () => {
     const llm = {
       chat: vi.fn(async (input: { messages: Array<{ role: string; content: string }> }) => {
         capturedMessages = input.messages;
-        return { content: 'Доступ: BUYER и OWNER.', toolCalls: [] };
+        return { content: 'Доступ: BUYER, OWNER, buyer и owner.', toolCalls: [] };
       }),
     };
     const tools = {
@@ -427,7 +427,7 @@ describe('AssistantOrchestrator', () => {
     );
     expect(previousAssistantMessage?.content).toBe('Старая подпись: покупатель; владелец.');
     expect(managerMessage?.content).toBe('Комментарий менеджера: BUYER; OWNER.');
-    expect(response.text).toBe('Доступ: покупатель и владелец.');
+    expect(response.text).toBe('Доступ: покупатель, владелец, покупатель и владелец.');
     expect(response.text).not.toMatch(/\b(BUYER|OWNER)\b/);
     await module.close();
   });
