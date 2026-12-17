@@ -22,6 +22,26 @@ const paymentStatusLabels: Record<string, string> = {
   PENDING: 'Ожидает оплаты',
 };
 
+const recipientNameModeLabels: Record<string, string> = {
+  NAMED: 'Имя указано заранее',
+  AT_ACTIVATION: 'Получатель укажет имя при активации',
+};
+
+const nameplateStageLabels: Record<string, string> = {
+  NOT_MADE: 'Табличка ещё не изготовлена',
+  MADE: 'Табличка изготовлена',
+  INSTALLED: 'Табличка установлена',
+};
+
+const nameChangeReasonLabels: Record<string, string> = {
+  NOT_YOURS: 'Изменение недоступно для этого профиля.',
+  ALREADY_ACTIVATED: 'Подарок уже активирован. Изменить имя может только владелец.',
+  NOT_ACTIVATED: 'Сначала необходимо активировать сертификат.',
+  NAME_NOT_SET: 'Имя будет указано получателем при активации.',
+  PLATE_MADE: 'Табличка с именем уже изготовлена. Для изменения обратитесь к менеджеру.',
+  DISPUTE: 'Ситуацию должен проверить менеджер.',
+};
+
 const questionnaireSchema = z.object({
   question: z.string().trim().min(2).max(300),
   selectionMode: z.enum(['single', 'multiple']),
@@ -91,7 +111,7 @@ export class AssistantTools {
     return [
       defineAssistantTool({
         name: 'questionnaire',
-        description: 'Use this tool whenever you need the customer to answer something before you can safely or correctly continue: ask for clarification, request missing information, offer a choice, or confirm the intent of the customer. ALWAYS use this tool instead of putting a question or answer-request in an ordinary assistant message. This rule is semantic: apply it regardless of punctuation or wording; do not rely on the presence of a question mark or keyword matching. Before asking, inspect the full conversation and all previous questionnaire answers. Never repeat a question or request information the customer has already provided or selected. If the intent and required facts are already clear, do not call this tool; proceed with the answer or action. Use selectionMode=single when exactly one answer is needed, or multiple when several answers may apply. Generate 2–6 concise, mutually clear options. EVERY option MUST include a short, specific description (one brief sentence, ideally 4–12 words) explaining what this choice does, what the customer will get, or what happens next. Do not merely repeat the option label; make each description distinct and relevant to that option. When choices depend on certificates, orders, or other stored data, call the relevant read tools first and build options only from their returned records; descriptions must identify the actual record or next step without inventing details. Never ask the customer to type an identifier, name, or explanation manually; provide useful choices and a safe “Не уверен(а)” option when appropriate. Do not invent database records.',
+        description: 'Use this tool only when the customer must choose between concrete options or select one or more records before you can continue. Check the conversation history first and do not repeat a question already answered. Use regular conversational text for a free-text answer; do not manufacture choices when none exist. Use selectionMode=single when exactly one answer is needed, or multiple when several answers may apply. Generate 2–6 concise options based on verified facts. Every option must include a short, specific description of what this choice does or what happens next. Do not invent records or identifiers.',
         schema: questionnaireSchema,
         execute: async (_context, input) => {
           const ids = input.options.map((option) => option.id);
@@ -109,7 +129,7 @@ export class AssistantTools {
       defineAssistantTool({
         name: 'search_knowledge',
         description:
-          'Search published help articles for general service questions.',
+          'Search published help articles for general service questions. Use this for general information about Loza365; do not use it as a source of facts about a specific customer order or certificate.',
         schema: searchKnowledgeSchema,
         execute: async (_context, { query }) => {
           const articles = await this.knowledge.search(query);
@@ -125,7 +145,7 @@ export class AssistantTools {
       }),
       defineAssistantTool({
         name: 'list_my_certificates',
-        description: 'List every certificate accessible to the signed-in customer. Call this before asking the customer for a certificate number when they ask about their own photos or certificates without naming a specific certificate. For photo diagnostics, only records with role OWNER are eligible; BUYER records do not grant photo access. If there is exactly one OWNER record, use its code automatically; if there are several, call questionnaire with options based only on the returned OWNER records. Never ask the customer to type a certificate number and never guess.',
+        description: 'List certificates accessible to the signed-in customer. Use when the customer asks which certificates they have or asks about their own certificate/photos without naming a certificate. Results include a Russian relationshipLabel and canViewPhotos boolean. Use canViewPhotos=true as the only model-side signal that a record is eligible for photo diagnostics; the server independently checks access again. Never request an identifier before searching this list.',
         schema: listCertificatesSchema,
         execute: async (context, filters) => {
           const records = await this.certificates.listForProfile({
@@ -150,7 +170,7 @@ export class AssistantTools {
             );
           });
           return {
-            data: filtered,
+            data: filtered.map(toAssistantCertificateSummary),
             sources: filtered.map((record) => ({
               type: 'db' as const,
               ref: record.code,
@@ -162,7 +182,7 @@ export class AssistantTools {
       defineAssistantTool({
         name: 'get_order_status',
         description:
-          'Read an order status by order number or certificate number.',
+          'Read the status and payment state of an order accessible to the signed-in customer. Use only after the order or certificate has been identified from the conversation or the customer certificate list. The result contains Russian customer-facing labels.',
         schema: orderStatusSchema,
         execute: async (context, lookup) => {
           const result = await this.orders.getStatus(
@@ -180,18 +200,24 @@ export class AssistantTools {
                 ]
               : [];
           const clientData = 'error' in result
-            ? result
+            ? { available: false }
             : {
-                ...result,
-                status: orderStatusLabels[result.status] ?? 'Статус уточняется',
-                paymentStatus: paymentStatusLabels[result.paymentStatus] ?? 'Статус оплаты уточняется',
+                available: true,
+                orderNumber: result.orderId,
+                statusLabel: orderStatusLabels[result.status] ?? 'Статус уточняется',
+                paymentStatusLabel: paymentStatusLabels[result.paymentStatus] ?? 'Статус оплаты уточняется',
+                items: result.items.map((item) => ({
+                  certificateNumber: item.certificateCode,
+                  typeLabel: item.type === 'GIFT' ? 'Подарочный сертификат' : 'Сертификат для себя',
+                  activationLabel: item.activated ? 'Активирован' : 'Не активирован',
+                })),
               };
           return { data: clientData, sources };
         },
       }),
       defineAssistantTool({
         name: 'get_certificate',
-        description: 'Read a certificate accessible to the signed-in customer.',
+        description: 'Read details of a certificate accessible to the signed-in customer. Use only a certificate found in the customer certificate list or clearly identified in the conversation. The result contains Russian customer-facing labels. If unavailable, the result intentionally does not distinguish an unknown certificate from one the customer cannot access.',
         schema: certificateSchema,
         execute: async (context, { certificateNumber }) => {
           const result = await this.certificates.getByCode(
@@ -199,24 +225,24 @@ export class AssistantTools {
             certificateNumber,
           );
           return {
-            data: result,
+            data: toAssistantCertificateDetails(result),
             sources:
-              typeof result.code === 'string'
-                ? [
+              'error' in result
+                ? []
+                : [
                     {
                       type: 'db' as const,
                       ref: result.code,
                       title: `Сертификат ${result.code}`,
                     },
-                  ]
-                : [],
+                  ],
           };
         },
       }),
       defineAssistantTool({
         name: 'get_photo_diagnostics',
         description:
-          'Diagnose all photo and delivery records for a certificate. Use when the customer asks why a photo has not arrived, is missing, or has different statuses across the cabinet and Telegram. The server checks ownership before reading photo records. Explain the supplied reviewDescription and delivery descriptions in natural Russian; these are the customer-facing status explanations. Never expose internal status codes or promise automatic delivery or a timeline unless the returned descriptions provide that fact. If facts conflict or delivery status is unknown, the tool creates or reuses a manager ticket and returns its ticket number. Never claim a handoff unless this tool returns a handoff object.',
+          'Diagnose photo and delivery records for a certificate. Use only a certificate marked as eligible for photos by list_my_certificates. The server independently checks ownership before reading photo records. The result contains customer-facing Russian descriptions and confirmed times only. If the records conflict or the delivery state is unknown, the service may create or reuse a manager ticket; report that only when the returned result confirms it.',
         schema: photoDiagnosticsSchema,
         execute: async (context, { certificateNumber }) => {
           const result = await this.photos.getDiagnostics({
@@ -239,7 +265,7 @@ export class AssistantTools {
       }),
       defineAssistantTool({
         name: 'create_handoff',
-        description: 'Create a support ticket and transfer this conversation to a manager when the customer explicitly asks for a human, facts conflict, or the issue cannot safely be resolved. Include only facts already verified by tools. Tell the customer it was transferred only when created is true.',
+        description: 'Create a support ticket and transfer this conversation to a manager when the customer asks for a human, facts conflict, or the issue cannot safely be resolved. Include only facts already verified by tools. Tell the customer it was transferred only when created is true.',
         schema: handoffSchema,
         execute: async (context, input) => ({
           data: await this.handoff.requestFromAssistant({
@@ -254,13 +280,13 @@ export class AssistantTools {
       }),
       defineAssistantTool({
         name: 'start_login_email_change',
-        description: 'Start a protected off-chat change of the signed-in account login email. Use only after clarifying that the customer means login email, not delivery or gift recipient email. Never ask for a password or verification code in chat. Returns a protected form URL; do not claim the email has changed.',
+        description: 'Start a protected off-chat change of the signed-in account login email. Use only when the customer means login email, not delivery or gift recipient email. Never ask for a password or verification code in chat. Returns a protected form URL; do not claim the email has changed.',
         schema: z.object({}).strict(),
         execute: async (context) => ({ data: await this.emailChange.start(context.profileId) }),
       }),
       defineAssistantTool({
         name: 'propose_profile_name_change',
-        description: 'Propose changing the signed-in customer profile full name. This never changes data until the customer confirms the displayed card.',
+        description: 'Propose changing the signed-in customer profile full name. This does not change data until the customer confirms the displayed card.',
         schema: profileNameChangeSchema,
         execute: async (context, { newFullName }) => ({
           data: await this.changes.proposeProfileNameChange(context, newFullName),
@@ -280,7 +306,7 @@ export class AssistantTools {
       }),
       defineAssistantTool({
         name: 'propose_gift_recipient_name_change',
-        description: 'Propose changing the named recipient of a gift certificate purchased by the signed-in customer, only before activation. The customer must confirm the displayed card.',
+        description: 'Propose changing the recipient name on a gift certificate purchased by the signed-in customer, only before activation. The customer must confirm the displayed card.',
         schema: certificateNameChangeSchema,
         execute: async (context, { certificateNumber, newName }) => ({
           data: await this.changes.proposeGiftRecipientNameChange(
@@ -294,27 +320,101 @@ export class AssistantTools {
   }
 }
 
-function toAssistantPhotoDiagnostics(
-  result: Awaited<ReturnType<PhotosService['getDiagnostics']>>,
-) {
-  if ('error' in result) return result;
+type CertificateRecord = Awaited<
+  ReturnType<CertificatesService['listForProfile']>
+>[number];
+
+function toAssistantCertificateSummary(record: CertificateRecord) {
   return {
+    code: record.code,
+    relationshipLabel:
+      record.role === 'OWNER'
+        ? 'Вы владелец сертификата'
+        : 'Вы покупатель сертификата',
+    canViewPhotos: record.role === 'OWNER',
+    activated: record.activated,
+    activationLabel: record.activated ? 'Активирован' : 'Не активирован',
+    label: record.label,
+  };
+}
+
+type CertificateDetails = Awaited<
+  ReturnType<CertificatesService['getByCode']>
+>;
+
+function toAssistantCertificateDetails(result: CertificateDetails) {
+  if ('error' in result) return { available: false };
+
+  return {
+    available: true,
+    certificateNumber: result.code,
+    activationLabel:
+      result.status === 'ACTIVE' ? 'Активирован' : 'Ожидает активации',
+    ...('recipientName' in result && result.recipientName !== undefined
+      ? { recipientName: result.recipientName }
+      : {}),
+    ...('recipientNameMode' in result && result.recipientNameMode
+      ? {
+          recipientNameModeLabel:
+            recipientNameModeLabels[result.recipientNameMode] ??
+            'Порядок указания имени уточняется',
+        }
+      : {}),
+    ...('nameplateStage' in result
+      ? {
+          nameplateStatusLabel:
+            nameplateStageLabels[result.nameplateStage] ??
+            'Статус таблички уточняется',
+        }
+      : {}),
+    ...('editable' in result
+      ? {
+          canChangeName: result.editable,
+          ...(!result.editable && result.reason
+            ? {
+                nameChangeGuidance:
+                  nameChangeReasonLabels[result.reason] ??
+                  'Возможность изменения нужно уточнить у менеджера.',
+              }
+            : {}),
+        }
+      : {}),
+  };
+}
+
+type PhotoDiagnostics = Awaited<ReturnType<PhotosService['getDiagnostics']>>;
+
+const photoStageLabels: Record<string, string> = {
+  VINEYARD: 'Фото лозы',
+  NAMEPLATE_READY: 'Фото таблички',
+  INSTALLATION: 'Фото установки',
+};
+
+function toAssistantPhotoDiagnostics(result: PhotoDiagnostics) {
+  if ('error' in result) return { available: false };
+
+  return {
+    available: true,
     certificateNumber: result.certificateNumber,
     currentVine: result.currentVine,
     photos: result.photos.map((photo) => ({
+      stageLabel: photoStageLabels[photo.stage] ?? 'Фото',
       capturedAtMoscow: photo.capturedAtMoscow,
       reviewDescription: photo.reviewDescription,
       scheduledPublicationAtMoscow: photo.scheduledPublicationAtMoscow,
       deliveries: photo.deliveries.map((delivery) => ({
         channel: delivery.channel === 'CABINET' ? 'личный кабинет' : 'Telegram',
         description: delivery.description,
+        nextAttemptAtMoscow: delivery.nextAttemptAtMoscow,
       })),
     })),
     telegramConnected: result.telegramConnected,
     historicalPhotosNotShown: result.historicalPhotosNotShown,
-    handoff: result.handoff
+    managerReview: result.handoff
       ? {
-          created: result.handoff.created,
+          status: result.handoff.created
+            ? 'Обращение создано'
+            : 'Не удалось создать обращение',
           ...('ticketNumber' in result.handoff
             ? { ticketNumber: result.handoff.ticketNumber }
             : {}),

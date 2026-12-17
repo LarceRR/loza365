@@ -1,14 +1,45 @@
 import { buildSystemPrompt } from './system.prompt.js';
 
 describe('buildSystemPrompt', () => {
-  it('includes the environment date and the conversation-continuity rules', () => {
-    const fixedNow = '2026-12-16T12:00:00+03:00';
-
+  it('builds a structured Russian support policy with the current test date', () => {
+    const fixedNow = '2026-12-17T12:00:00+03:00';
     const prompt = buildSystemPrompt(fixedNow);
 
-    expect(prompt).toContain(`Дата стенда: ${fixedNow}.`);
-    expect(prompt).toContain('не начинай ответ с «Здравствуйте», «Привет» и других приветствий');
-    expect(prompt).toContain('используй этот ответ и продолжай без повторного вопроса');
-    expect(prompt).toContain('ОБЯЗАТЕЛЬНОЕ ПРАВИЛО ДЛЯ ВОПРОСОВ КЛИЕНТУ');
+    expect(prompt).toContain('<identity>');
+    expect(prompt).toContain('<source_of_truth>');
+    expect(prompt).toContain('<privacy_and_access>');
+    expect(prompt).toContain('<tool_workflow>');
+    expect(prompt).toContain('<photos>');
+    expect(prompt).toContain('<changes>');
+    expect(prompt).toContain('<manager_handoff>');
+    expect(prompt).toContain(`Дата и время тестового стенда: ${fixedNow}.`);
+  });
+
+  it('requires localized customer-facing values instead of internal codes', () => {
+    const prompt = buildSystemPrompt('2026-12-17T12:00:00+03:00');
+
+    expect(prompt).toContain('Не выводи названия внутренних ролей, статусов, полей');
+    expect(prompt).toContain('Объясняй результат человеческими русскими словами');
+    expect(prompt).toContain('Не показывай технические коды');
+    expect(prompt).not.toContain('BUYER');
+    expect(prompt).not.toContain('OWNER');
+    expect(prompt).not.toContain('AWAITING_PAYMENT');
+  });
+
+  it('preserves session-based authorization and explicit confirmation requirements', () => {
+    const prompt = buildSystemPrompt('2026-12-17T12:00:00+03:00');
+
+    expect(prompt).toContain('определяется авторизованной сессией');
+    expect(prompt).toContain('Сертификат чужой или не существует');
+    expect(prompt).toContain('Карточка предложения — это ещё не изменение');
+    expect(prompt).toContain('не говори, что данные изменены');
+  });
+
+  it('uses questionnaires for real choices without forcing cards for free-text answers', () => {
+    const prompt = buildSystemPrompt('2026-12-17T12:00:00+03:00');
+
+    expect(prompt).toContain('Если вариантов нет и требуется свободный ответ клиента');
+    expect(prompt).toContain('не создавай questionnaire');
+    expect(prompt).toContain('Не повторяй карточку');
   });
 });

@@ -99,3 +99,14 @@ Product requirements: `Loza365 — технический план ИИ-аген
 - CSS remains page-scoped because the overlapping selectors were not sufficiently identical to justify a broad style migration.
 - OpenRouter remains disabled in production by the existing environment policy. This refactor does not change provider policy or introduce a new LLM vendor.
 - No microservices, CQRS, new database, or wholesale stack migration were introduced.
+
+
+### 2026-12-17 - Assistant prompt and customer-facing tool data
+
+- Verified the reported role leak in `AssistantTools.list_my_certificates`: the model received raw `BUYER` / `OWNER` enum values and the original prompt itself referred to the raw owner enum. This was an application-contract issue, not just missing wording.
+- Replaced the single dense prompt string with explicit sections covering identity, communication, source of truth, session-based authorization, tool use, clarification, certificates/orders, photos, changes, login email and manager handoff.
+- Simplified questionnaire guidance: use a card for concrete choices; use one normal question for genuinely free-text information. Existing structured answers must not be repeated.
+- Added customer-facing projections for certificate relationships, activation, certificate edit restrictions, order item types and photo stages. Raw internal enum values and authorization error codes are no longer passed to the model for these read tools.
+- Unknown and inaccessible certificates/photos return the same neutral result at the assistant-tool boundary; server-side authorization remains authoritative.
+- Added regression coverage for buyer/owner wording, localized order/certificate/photo data, neutral not-found behavior and the rewritten prompt contract.
+- Verification pending GitHub Actions for the commit below.
