@@ -192,8 +192,8 @@ export class AssistantOrchestrator {
 
 function localizeLegacyAssistantLabels(text: string): string {
   return text
-    .replace(/\\bBUYER\\b/g, 'покупатель')
-    .replace(/\\bOWNER\\b/g, 'владелец');
+    .replace(/\bBUYER\b/g, 'покупатель')
+    .replace(/\bOWNER\b/g, 'владелец');
 }
 
 function formatQuestionnaireAnswer(answer: AssistantQuestionnaireAnswer): string {

@@ -428,7 +428,7 @@ describe('AssistantOrchestrator', () => {
     expect(previousAssistantMessage?.content).toBe('Старая подпись: покупатель; владелец.');
     expect(managerMessage?.content).toBe('Комментарий менеджера: BUYER; OWNER.');
     expect(response.text).toBe('Доступ: покупатель и владелец.');
-    expect(response.text).not.toMatch(/\\b(BUYER|OWNER)\\b/);
+    expect(response.text).not.toMatch(/\b(BUYER|OWNER)\b/);
     await module.close();
   });
 
